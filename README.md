@@ -76,13 +76,13 @@ Kích hoạt lại `.venv` khi mở terminal mới nếu cần. Chạy `python m
 
 ### 4. Chuẩn bị MySQL khi làm M1
 
-MySQL Server chạy riêng. Sau khi nhóm hoàn thành các tệp SQL ở M1.2, mỗi thành viên chạy `database/schema.sql` rồi `database/seed.sql` để có dữ liệu mẫu trên máy mình. Cấu hình ứng dụng với địa chỉ máy chủ, cổng, tên DB và tài khoản MySQL. Ở M4, hai máy cài ứng dụng sẽ dùng cùng máy chủ để kiểm tra dữ liệu dùng chung.
+MySQL Server chạy riêng. Dùng MySQL Workbench để chạy `database/schema.sql` tạo DB `cafetlu`, rồi chạy `database/seed.sql` để thêm món mẫu. Khi cần thử báo cáo, chạy thêm `database/seed_sales.sql` trên DB dev/test. Xem [thiết kế DB và hướng dẫn khởi tạo](docs/database.md).
 
 ## Kiến trúc và thư mục
 
 Ứng dụng dùng **kiến trúc phân lớp**. Tkinter gọi lớp nghiệp vụ để kiểm tra dữ liệu và quyền. Lớp truy vấn dùng kết nối từ `db.py` để đọc, ghi MySQL. Ví dụ khi quản lý bấm **Lưu món**, luồng chạy theo thứ tự **UI → Service → Repository → MySQL**. Kết quả trả về UI để tải lại danh sách hoặc báo lỗi.
 
-Cây dưới đây là khung thư mục hiện tại. Các tệp Python và SQL đang để trống cho các task triển khai. Các thư mục chưa có nội dung dùng `.gitkeep` để được giữ lại khi đưa lên Git.
+Cây dưới đây là khung thư mục hiện tại. Các tệp Python đang để trống cho các task triển khai. Các thư mục chưa có nội dung dùng `.gitkeep` để được giữ lại khi đưa lên Git.
 
 ```text
 cafeTLU/
@@ -103,8 +103,10 @@ cafeTLU/
 │       └── icons/
 ├── database/
 │   ├── schema.sql
-│   └── seed.sql
+│   ├── seed.sql
+│   └── seed_sales.sql
 ├── docs/
+│   └── database.md
 ├── packaging/
 ├── main.py
 ├── requirements.txt
