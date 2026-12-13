@@ -1,0 +1,106 @@
+Ghi chú kiến trúc gốc dùng để đối chiếu. Trạng thái triển khai thực tế xem docs/milestones.md.
+
+luồng:
+luồng đăng nhập
+- user sign in trên UI tkinter
+- api_client gửi req tới POST /api/v1/auth/token/, DRF authen và trả token
+- gửi token khi gọi API, lấy role ở GET /api/v1/auth/me/
+- hiển thị chức năng phù hợp với role của user
+- sign up: chốt sau ai được tạo tài khoản và gán role
+
+luồng quản lý thực đơn:
+- quản lý sử dụng chức năng thêm, sửa, xoá, tìm kiếm món ăn, thức uống
+- api_client gửi req tới /api/v1/menu/items/
+- DRF kiểm tra role, serializer check dữ liệu, Django ORM đọc hoặc ghi MySQL
+- trả về kq dưới dạng json
+- món đã xuất hiện trong đơn thì chuyển sang ngừng bán
+
+luồng quản lý hàng hoá:
+- nhập hàng và tồn kho: chốt phạm vi sau
+
+luồng mở ca:
+- nhân viên nhập tiền đầu ca trên UI tkinter
+- POST /api/v1/shifts/, server/sales kiểm tra nhân viên đã có ca đang mở chưa rồi lưu ca
+
+luồng chốt ca:
+- nhân viên xử lý đơn đang chờ rồi nhập tiền thực đếm
+- POST /api/v1/shifts/{id}/close/, server/sales check quyền với ca rồi chốt
+- tiền dự kiến = tiền đầu ca + tiền các đơn đã thanh toán
+- chênh lệch = tiền thực đếm - tiền dự kiến
+
+luồng lập đơn hàng và thanh toán:
+- nhân viên chọn món, số lượng rồi gửi req tới POST /api/v1/orders/
+- lưu đơn vào ca đang mở và lưu đơn giá của từng món lúc bán
+- POST /api/v1/orders/{id}/pay/, server/sales xác nhận thanh toán
+- gửi req thanh toán lần nữa thì trả lại kq cũ, doanh thu chỉ tính 1 lần
+
+luồng báo cáo:
+- quản lý lọc theo ngày hoặc ca để xem doanh thu, số đơn và món bán chạy
+- tkinter lấy json từ /api/v1/reports/sales/
+- trang /manager/ dùng phiên đăng nhập Django để xem báo cáo và xuất Excel
+- cả 3 dùng chung kq tổng hợp từ server/reports/services.py
+
+quyền:
+đăng nhập, xem và tìm món: nhân viên và quản lý
+thêm danh mục, thêm món, sửa giá, ngừng bán: quản lý
+xóa món chưa xuất hiện trong đơn: quản lý
+mở ca, lập đơn, thanh toán, chốt ca: nhân viên trong ca của mình
+hủy đơn đang chờ thanh toán: nhân viên trong ca của mình
+xem chi tiết đơn và số liệu chốt ca: nhân viên xem ca mình, quản lý xem toàn quán
+xem báo cáo toàn quán và xuất Excel: quản lý
+
+chức năng của các lớp:
+- desktop/views/ hiển thị dữ liệu và nhận thao tác. desktop/api_client.py giữ token, gửi req và xử lý lỗi kết nối
+- server/config/ cấu hình DRF, MySQL, route /api/v1/ và /manager/
+- server/accounts/ cấp token, trả role và check quyền. server/menu/ quản lý danh mục và món
+- server/sales/ xử lý ca, đơn và thanh toán. server/reports/ tổng hợp số liệu dùng chung cho Tkinter, trang quản lý và Excel
+- serializers.py check dữ liệu vào và định dạng json. views.py nhận req DRF và gọi nghiệp vụ
+- server/reports/web_views.py và templates/reports/dashboard.html hiển thị trang quản lý, web view xử lý tải Excel
+- Django ORM truy cập MySQL, services.py xử lý các quy tắc nghiệp vụ
+
+luồng dữ liệu giữa các lớp:
+- tkinter -> api_client -> DRF /api/v1/ -> services / Django ORM -> MySQL
+- trình duyệt -> Django /manager/ -> reports/services.py -> Django ORM -> MySQL
+- Tkinter dùng token. web quản lý dùng session Django và check CSRF khi gửi form cập nhật
+- DRF check role ở server, req của nhân viên chỉ lấy ca và đơn của chính user đó
+
+thiết kế dữ liệu:
+- User: dùng tài khoản Django, role lấy từ Django Groups
+- Category: id, tên danh mục
+- MenuItem: id, category_id, tên món, giá, đang bán hay ngừng bán
+- Shift: id, user_id, trạng thái, giờ mở/đóng, tiền đầu ca, tiền thực đếm
+- Order: id, shift_id, trạng thái, giờ tạo, giờ thanh toán
+- OrderItem: id, order_id, menu_item_id, số lượng, đơn giá lúc lập đơn
+- 1 danh mục có nhiều món, 1 user có nhiều ca, 1 ca có nhiều đơn, 1 đơn có nhiều dòng món
+- số lượng > 0, tiền và giá >= 0, dùng decimal để tính tiền
+- tổng đơn = tổng (số lượng x đơn giá ở OrderItem). server lấy giá từ MySQL khi lập đơn
+
+trạng thái ca và đơn:
+- ca: đang mở -> đã đóng. mỗi nhân viên có tối đa 1 ca đang mở
+- đơn: đang chờ -> đã thanh toán hoặc đã hủy. chỉ sửa số lượng hoặc hủy khi đơn đang chờ
+- chỉ lập đơn, sửa món trong đơn và thanh toán khi ca còn mở. đơn đang chờ phải được xử lý trước khi chốt ca
+- khi mở ca, khóa dòng user trong transaction trước khi check ca đang mở
+- khi tạo đơn, sửa đơn, hủy đơn, thanh toán hoặc chốt ca, khóa dòng ca trong transaction trước khi check trạng thái. req pay lặp của đúng nhân viên trả kq đã ghi nếu đơn đã thanh toán, kể cả sau chốt ca
+- báo cáo theo ngày lọc theo giờ thanh toán, theo ca lọc theo shift_id. chỉ tính đơn đã thanh toán
+
+req và kq mẫu cho mốc 1:
+- POST /api/v1/auth/token/ gửi username, password. kq trả token
+- GET /api/v1/auth/me/ gửi header Authorization: Token <token>. kq trả tài khoản và role
+- POST /api/v1/menu/items/ gửi category là id danh mục, name, price, is_active. kq 201 trả món mới và id
+- GET /api/v1/menu/items/?search=ca-phe trả danh sách món khớp tên
+- 400: hiện lỗi dữ liệu. 401: quay về đăng nhập. 403: báo thiếu quyền. 404: báo không tìm thấy món, ca hoặc đơn trong phạm vi được xem
+- nếu mất kết nối lúc pay, thử lại trên cùng id đơn để lấy kq, giữ nguyên đơn đang xử lý
+
+triển khai:
+- máy Windows ở quầy cài tkinter bằng bộ cài PyInstaller + Inno Setup, cấu hình địa chỉ API HTTPS
+- máy chủ demo chạy Django, DRF và MySQL bằng Docker Compose. MySQL lưu dữ liệu vào volume
+- thông tin kết nối MySQL để trong .env trên máy chủ. .env.example ghi tên biến với giá trị mẫu
+- chạy migration và nạp dữ liệu mẫu gồm tài khoản nhân viên, quản lý, danh mục và món
+
+check lúc làm:
+- mốc 1: đăng nhập ở tkinter -> thêm món -> mở lại app -> tìm được món vừa lưu
+- mốc 2: req thiếu token bị chặn, token nhân viên gọi sửa giá bị trả 403, truy cập ca của người khác trả 404 khi có API ca
+- mốc 3: pay 2 lần cùng 1 đơn, đổi giá món sau bán, check tổng đơn cũ vẫn đúng
+- mốc 3: tiền đầu ca 200000, đơn đã thanh toán 85000, thực đếm 280000 -> tiền dự kiến 285000, lệch -5000
+- mốc 4: lọc cùng 1 ca trên tkinter, trang quản lý và Excel -> số liệu khớp nhau
+- mốc 5: cài trên Windows chưa có Python, gọi API rồi restart máy chủ -> dữ liệu vẫn còn
