@@ -54,7 +54,7 @@ class LoginView(APIView):
                 "refresh": str(refresh),
                 "username": user.get_username(),
                 "full_name": user.get_full_name(),
-                "role": user.role,
+                "role": user.effective_role,
             }
         )
 
@@ -122,6 +122,15 @@ class OrderViewSet(viewsets.ModelViewSet):
         if status_value:
             queryset = queryset.filter(status=status_value)
         return queryset
+
+    def destroy(self, request, *args, **kwargs):
+        order = self.get_object()
+        if order.status != Order.Status.PENDING:
+            return Response(
+                {"detail": "Chỉ xoá được đơn đang chờ xử lý."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return super().destroy(request, *args, **kwargs)
 
 
 def revenue_sum():

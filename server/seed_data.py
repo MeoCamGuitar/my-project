@@ -1,8 +1,14 @@
 import os
 import random
 from datetime import timedelta
+from pathlib import Path
+
+from dotenv import load_dotenv
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+server_dir = Path(__file__).resolve().parent
+load_dotenv(server_dir.parent / ".env")
+load_dotenv(server_dir / ".env", override=True)
 
 import django
 

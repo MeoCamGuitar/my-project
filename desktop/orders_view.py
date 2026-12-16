@@ -57,6 +57,7 @@ class OrdersView(ttk.Frame):
         super().__init__(master, padding=16)
         self.page, self.total_pages, self.total_count = 1, 1, 0
         self.selected_id = None
+        self.selected_status = None
         self.items_by_name = {}
         self.cart = {}
         self.orders_by_id = {}
@@ -247,12 +248,15 @@ class OrdersView(ttk.Frame):
         sel_actions.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(4, 0))
         sel_actions.columnconfigure(0, weight=1)
         sel_actions.columnconfigure(1, weight=1)
-        _button(sel_actions, "Cập nhật trạng thái", self.handle_update_status).grid(
-            row=0, column=0, sticky="ew", padx=(0, 4)
+        self.update_status_btn = _button(
+            sel_actions, "Cập nhật trạng thái", self.handle_update_status
         )
-        _button(sel_actions, "Xoá đơn", self.handle_delete_order).grid(
-            row=0, column=1, sticky="ew", padx=(4, 0)
+        self.update_status_btn.grid(row=0, column=0, sticky="ew", padx=(0, 4))
+        self.delete_order_btn = _button(
+            sel_actions, "Xoá đơn", self.handle_delete_order
         )
+        self.delete_order_btn.grid(row=0, column=1, sticky="ew", padx=(4, 0))
+        self._set_locked_actions(False)
 
     def _build_pagination(self):
         bar = ttk.Frame(self)
@@ -437,10 +441,17 @@ class OrdersView(ttk.Frame):
             return "break"
         return None
 
+    def _set_locked_actions(self, locked):
+        state = "disabled" if locked else "normal"
+        self.update_status_btn.configure(state=state)
+        self.delete_order_btn.configure(state=state)
+
     def clear_selected(self):
         self.selected_id = None
+        self.selected_status = None
         self.order_info.configure(text="Chưa chọn đơn.")
         self.status_combo.set("")
+        self._set_locked_actions(False)
         if self.tree.selection():
             self.tree.selection_remove(*self.tree.selection())
 
@@ -457,6 +468,7 @@ class OrdersView(ttk.Frame):
             show_api_error(self, "Lỗi tải đơn", exc)
             return
         self.selected_id = order_id
+        self.selected_status = order["status"]
         self._show_order(order)
 
     def _show_order(self, order):
@@ -468,21 +480,32 @@ class OrdersView(ttk.Frame):
             or "Không có món"
         )
         customer = order.get("customer_name") or "Khách lẻ"
+        locked = order["status"] != "pending"
         lines = [
             f"Đơn #{order['id']} · {customer} · Tổng {_money(order['total'])}",
             f"Món: {items_text}",
         ]
         if order.get("note"):
             lines.append(f"Ghi chú: {order['note']}")
+        if locked:
+            lines.append("Đơn đã thanh toán/huỷ: không thể sửa hoặc xoá.")
         self.order_info.configure(text="\n".join(lines))
         self.status_combo.set(
             STATUS_LABELS.get(order["status"], order["status"])
         )
+        self._set_locked_actions(locked)
 
     def handle_update_status(self):
         if self.selected_id is None:
             messagebox.showinfo(
                 "Chọn đơn", "Chọn một đơn để cập nhật.", parent=self
+            )
+            return
+        if self.selected_status != "pending":
+            messagebox.showinfo(
+                "Đơn đã khoá",
+                "Chỉ cập nhật được đơn đang chờ xử lý.",
+                parent=self,
             )
             return
         status_label = self.status_combo.get()
@@ -508,6 +531,13 @@ class OrdersView(ttk.Frame):
     def handle_delete_order(self):
         if self.selected_id is None:
             messagebox.showinfo("Chọn đơn", "Chọn một đơn để xoá.", parent=self)
+            return
+        if self.selected_status != "pending":
+            messagebox.showinfo(
+                "Đơn đã khoá",
+                "Chỉ xoá được đơn đang chờ xử lý.",
+                parent=self,
+            )
             return
         if not messagebox.askyesno(
             "Xoá đơn", f"Xoá đơn #{self.selected_id}?", parent=self

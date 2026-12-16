@@ -207,16 +207,129 @@ def test_order_quantity_must_be_positive(api, staff_user, menu_item):
 
 
 @pytest.mark.django_db
-def test_staff_can_update_order_status(api, staff_user, paid_order):
+def test_staff_can_update_order_status(api, staff_user, menu_item):
+    order = Order.objects.create(
+        customer_name="Khách C", status=Order.Status.PENDING, created_by=staff_user
+    )
+    OrderItem.objects.create(
+        order=order, menu_item=menu_item, quantity=1, unit_price=menu_item.price
+    )
     api.force_authenticate(staff_user)
     response = api.patch(
-        f"/api/orders/{paid_order.id}/",
+        f"/api/orders/{order.id}/",
         {"status": Order.Status.CANCELLED},
         format="json",
     )
     assert response.status_code == 200
+    order.refresh_from_db()
+    assert order.status == Order.Status.CANCELLED
+
+
+@pytest.mark.django_db
+def test_paid_order_cannot_be_modified_or_deleted(api, staff_user, paid_order):
+    api.force_authenticate(staff_user)
+    patch = api.patch(
+        f"/api/orders/{paid_order.id}/",
+        {"status": Order.Status.CANCELLED},
+        format="json",
+    )
+    assert patch.status_code == 400
+    delete = api.delete(f"/api/orders/{paid_order.id}/")
+    assert delete.status_code == 400
     paid_order.refresh_from_db()
-    assert paid_order.status == Order.Status.CANCELLED
+    assert paid_order.status == Order.Status.PAID
+
+
+@pytest.mark.django_db
+def test_pending_order_can_be_deleted(api, staff_user):
+    order = Order.objects.create(
+        status=Order.Status.PENDING, created_by=staff_user
+    )
+    api.force_authenticate(staff_user)
+    response = api.delete(f"/api/orders/{order.id}/")
+    assert response.status_code == 204
+    assert not Order.objects.filter(id=order.id).exists()
+
+
+@pytest.mark.django_db
+def test_order_ignores_client_unit_price(api, staff_user, menu_item):
+    api.force_authenticate(staff_user)
+    response = api.post(
+        "/api/orders/",
+        {
+            "items": [
+                {"menu_item": menu_item.id, "quantity": 2, "unit_price": "1.00"}
+            ]
+        },
+        format="json",
+    )
+    assert response.status_code == 201
+    assert response.data["items"][0]["unit_price"] == "29000.00"
+    assert float(response.data["total"]) == 58000.0
+
+
+@pytest.mark.django_db
+def test_new_order_must_be_pending(api, staff_user, menu_item):
+    api.force_authenticate(staff_user)
+    response = api.post(
+        "/api/orders/",
+        {
+            "status": Order.Status.PAID,
+            "items": [{"menu_item": menu_item.id, "quantity": 1}],
+        },
+        format="json",
+    )
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_order_requires_at_least_one_item(api, staff_user):
+    api.force_authenticate(staff_user)
+    response = api.post("/api/orders/", {"items": []}, format="json")
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_paid_order_cannot_be_emptied(api, staff_user, paid_order):
+    api.force_authenticate(staff_user)
+    response = api.patch(
+        f"/api/orders/{paid_order.id}/", {"items": []}, format="json"
+    )
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_update_pending_order_items_uses_current_price(
+    api, staff_user, menu_item
+):
+    order = Order.objects.create(
+        status=Order.Status.PENDING, created_by=staff_user
+    )
+    api.force_authenticate(staff_user)
+    response = api.patch(
+        f"/api/orders/{order.id}/",
+        {
+            "items": [
+                {"menu_item": menu_item.id, "quantity": 3, "unit_price": "1.00"}
+            ]
+        },
+        format="json",
+    )
+    assert response.status_code == 200
+    assert response.data["items"][0]["unit_price"] == "29000.00"
+    assert float(response.data["total"]) == 87000.0
+
+
+@pytest.mark.django_db
+def test_superuser_login_returns_admin_role(client):
+    User.objects.create_superuser(username="root", password="secret123")
+    response = client.post(
+        "/api/auth/login/",
+        data={"username": "root", "password": "secret123"},
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    assert response.json()["role"] == "admin"
 
 
 @pytest.mark.django_db

@@ -17,6 +17,10 @@ class User(AbstractUser):
     def is_admin_role(self):
         return self.role == self.Role.ADMIN or self.is_superuser
 
+    @property
+    def effective_role(self):
+        return self.Role.ADMIN if self.is_admin_role else self.role
+
     def __str__(self):
         return self.get_full_name() or self.username
 

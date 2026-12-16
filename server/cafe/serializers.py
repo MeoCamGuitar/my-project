@@ -87,7 +87,7 @@ class OrderItemSerializer(serializers.ModelSerializer):
             "unit_price",
             "subtotal",
         )
-        extra_kwargs = {"unit_price": {"required": False}}
+        extra_kwargs = {"unit_price": {"read_only": True}}
 
     def validate_menu_item(self, value):
         if not value.is_available:
@@ -128,6 +128,28 @@ class OrderSerializer(serializers.ModelSerializer):
     def get_total(self, obj):
         return obj.total
 
+    def validate(self, attrs):
+        if self.instance is None:
+            if attrs.get("status", Order.Status.PENDING) != Order.Status.PENDING:
+                raise serializers.ValidationError(
+                    {"status": "Đơn mới phải ở trạng thái chờ xử lý."}
+                )
+            if not attrs.get("items"):
+                raise serializers.ValidationError(
+                    {"items": "Đơn hàng phải có ít nhất một món."}
+                )
+            return attrs
+
+        if self.instance.status != Order.Status.PENDING:
+            raise serializers.ValidationError(
+                "Chỉ sửa được đơn đang chờ xử lý."
+            )
+        if "items" in attrs and not attrs.get("items"):
+            raise serializers.ValidationError(
+                {"items": "Đơn hàng phải có ít nhất một món."}
+            )
+        return attrs
+
     def _save_items(self, order, items_data):
         order.items.all().delete()
         for item in items_data:
@@ -136,7 +158,7 @@ class OrderSerializer(serializers.ModelSerializer):
                 order=order,
                 menu_item=menu_item,
                 quantity=item.get("quantity", 1),
-                unit_price=item.get("unit_price", menu_item.price),
+                unit_price=menu_item.price,
             )
 
     @transaction.atomic
