@@ -1,0 +1,148 @@
+from django.db import transaction
+from rest_framework import serializers
+
+from cafe.models import Category, MenuItem, Order, OrderItem, User
+
+
+class LoginSerializer(serializers.Serializer):
+    username = serializers.CharField()
+    password = serializers.CharField(write_only=True)
+
+
+class UserSerializer(serializers.ModelSerializer):
+    password = serializers.CharField(
+        write_only=True, required=False, min_length=6
+    )
+
+    class Meta:
+        model = User
+        fields = (
+            "id",
+            "username",
+            "password",
+            "first_name",
+            "last_name",
+            "email",
+            "role",
+            "is_active",
+        )
+
+    def create(self, validated_data):
+        password = validated_data.pop("password", None)
+        user = User(**validated_data)
+        if password:
+            user.set_password(password)
+        else:
+            user.set_unusable_password()
+        user.save()
+        return user
+
+    def update(self, instance, validated_data):
+        password = validated_data.pop("password", None)
+        user = super().update(instance, validated_data)
+        if password:
+            user.set_password(password)
+            user.save(update_fields=["password"])
+        return user
+
+
+class CategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Category
+        fields = ("id", "name", "description", "created_at")
+
+
+class MenuItemSerializer(serializers.ModelSerializer):
+    category_name = serializers.CharField(source="category.name", read_only=True)
+
+    class Meta:
+        model = MenuItem
+        fields = (
+            "id",
+            "name",
+            "category",
+            "category_name",
+            "price",
+            "unit",
+            "description",
+            "is_available",
+            "created_at",
+            "updated_at",
+        )
+
+
+class OrderItemSerializer(serializers.ModelSerializer):
+    menu_item_name = serializers.CharField(
+        source="menu_item.name", read_only=True
+    )
+    subtotal = serializers.SerializerMethodField()
+
+    class Meta:
+        model = OrderItem
+        fields = (
+            "id",
+            "menu_item",
+            "menu_item_name",
+            "quantity",
+            "unit_price",
+            "subtotal",
+        )
+        extra_kwargs = {"unit_price": {"required": False}}
+
+    def get_subtotal(self, obj):
+        return obj.subtotal
+
+
+class OrderSerializer(serializers.ModelSerializer):
+    items = OrderItemSerializer(many=True)
+    total = serializers.SerializerMethodField()
+    created_by_name = serializers.CharField(
+        source="created_by.username", read_only=True
+    )
+
+    class Meta:
+        model = Order
+        fields = (
+            "id",
+            "customer_name",
+            "note",
+            "status",
+            "created_by",
+            "created_by_name",
+            "created_at",
+            "items",
+            "total",
+        )
+        read_only_fields = ("created_by", "created_at")
+
+    def get_total(self, obj):
+        return obj.total
+
+    def _save_items(self, order, items_data):
+        order.items.all().delete()
+        for item in items_data:
+            menu_item = item["menu_item"]
+            OrderItem.objects.create(
+                order=order,
+                menu_item=menu_item,
+                quantity=item.get("quantity", 1),
+                unit_price=item.get("unit_price", menu_item.price),
+            )
+
+    @transaction.atomic
+    def create(self, validated_data):
+        items_data = validated_data.pop("items", [])
+        request = self.context.get("request")
+        if request and request.user.is_authenticated:
+            validated_data["created_by"] = request.user
+        order = Order.objects.create(**validated_data)
+        self._save_items(order, items_data)
+        return order
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        items_data = validated_data.pop("items", None)
+        instance = super().update(instance, validated_data)
+        if items_data is not None:
+            self._save_items(instance, items_data)
+        return instance
