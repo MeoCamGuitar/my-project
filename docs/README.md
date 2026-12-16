@@ -67,6 +67,15 @@ docs/               # README, báo cáo, đề bài, báo cáo mẫu
 
 ## Chạy backend
 
+Trên **Windows PowerShell**:
+
+```powershell
+Copy-Item .env.example .env
+docker compose up --build -d
+```
+
+Trên **macOS/Linux**:
+
 ```bash
 cp .env.example .env
 docker compose up --build -d
@@ -74,7 +83,7 @@ docker compose up --build -d
 
 - API: http://localhost:8000/api/
 
-Nạp dữ liệu mẫu:
+Nạp dữ liệu mẫu (chạy được trên cả Windows PowerShell và macOS/Linux):
 
 ```bash
 docker compose exec web python seed_data.py
@@ -100,7 +109,34 @@ Dừng backend: `docker compose down`.
 
 ## Chạy desktop
 
-Yêu cầu Python 3.12 + Tk:
+Nên **tạo và kích hoạt môi trường ảo `.venv` trước** khi cài thư viện và chạy app để không cài trực tiếp vào Python hệ thống.
+
+### Windows (PowerShell)
+
+Cài Docker Desktop (bật WSL2) và Python 3.12 từ python.org (bản cài đặt có sẵn Tkinter).
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r desktop\requirements.txt
+python -m desktop.main
+```
+
+Nếu PowerShell chặn `Activate.ps1`:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+```
+
+Hoặc chạy trực tiếp bằng Python trong venv mà không cần kích hoạt:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r desktop\requirements.txt
+.\.venv\Scripts\python.exe -m desktop.main
+```
+
+### macOS/Linux
 
 ```bash
 brew install python@3.12 python-tk@3.12
