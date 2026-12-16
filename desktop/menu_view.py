@@ -1,7 +1,7 @@
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from desktop.api_client import ApiError, api
+from desktop.api_client import ApiError, api, show_api_error
 
 PAGE_SIZE = 20
 COLUMNS = ("id", "name", "category", "price", "unit", "status")
@@ -154,7 +154,7 @@ class MenuView(ttk.Frame):
         try:
             self.categories = api.list_categories()
         except ApiError as exc:
-            messagebox.showerror("Lỗi tải danh mục", str(exc), parent=self)
+            show_api_error(self, "Lỗi tải danh mục", exc)
             return
         self._update_category_options()
         self._load_items()
@@ -181,7 +181,7 @@ class MenuView(ttk.Frame):
         try:
             data = api.get("items", **params)
         except ApiError as exc:
-            messagebox.showerror("Lỗi tải thực đơn", str(exc), parent=self)
+            show_api_error(self, "Lỗi tải thực đơn", exc)
             return
         self.total_count = data["count"]
         results = data["results"]
@@ -229,7 +229,7 @@ class MenuView(ttk.Frame):
         try:
             row = api.get(f"items/{item_id}/")
         except ApiError as exc:
-            messagebox.showerror("Lỗi tải món", str(exc), parent=self)
+            show_api_error(self, "Lỗi tải món", exc)
             return
         self.selected_id = item_id
         self._fill_form(row)
@@ -269,7 +269,7 @@ class MenuView(ttk.Frame):
         try:
             action()
         except ApiError as exc:
-            messagebox.showerror(title, str(exc), parent=self)
+            show_api_error(self, title, exc)
             return False
         return True
 
@@ -372,7 +372,7 @@ class CategoryManager(ttk.Frame):
         try:
             categories = api.list_categories()
         except ApiError as exc:
-            messagebox.showerror("Lỗi tải danh mục", str(exc), parent=self)
+            show_api_error(self, "Lỗi tải danh mục", exc)
             return
         self.tree.delete(*self.tree.get_children())
         for category in categories:
@@ -409,7 +409,7 @@ class CategoryManager(ttk.Frame):
         try:
             action()
         except ApiError as exc:
-            messagebox.showerror(title, str(exc), parent=self)
+            show_api_error(self, title, exc)
             return False
         return True
 

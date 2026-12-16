@@ -1,7 +1,7 @@
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from desktop.api_client import ApiError, api, session
+from desktop.api_client import ApiError, api, session, show_api_error
 
 PAGE_SIZE = 20
 ROLE_LABELS = {"admin": "Quản trị", "staff": "Nhân viên"}
@@ -214,7 +214,7 @@ class UsersView(ttk.Frame):
         try:
             data = api.get("users", **params)
         except ApiError as exc:
-            messagebox.showerror("Lỗi tải tài khoản", str(exc), parent=self)
+            show_api_error(self, "Lỗi tải tài khoản", exc)
             return
         self.total_count = data["count"]
         results = data["results"]
@@ -321,7 +321,7 @@ class UsersView(ttk.Frame):
         try:
             action()
         except ApiError as exc:
-            messagebox.showerror(title, str(exc), parent=self)
+            show_api_error(self, title, exc)
             return False
         return True
 

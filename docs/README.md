@@ -12,11 +12,11 @@ Bài tập lớn học phần Python — Đề tài 5.
 
 ## Chức năng
 
-- Đăng nhập JWT, phân quyền admin/nhân viên
+- Đăng nhập JWT, phân quyền admin/nhân viên; tự làm mới access token, hết phiên tự quay về màn hình đăng nhập
 - Tab **Thực đơn**: CRUD món, tìm kiếm, lọc danh mục, phân trang 20 món/trang có xoay vòng, chọn món để sửa / bấm lại để bỏ chọn
 - **Quản lý danh mục** nhúng ngay dưới form món (thêm/đổi tên/xoá, đồng bộ combobox và bảng món)
-- Tab **Đơn hàng**: danh sách đơn, tìm kiếm/lọc trạng thái, tạo đơn nhiều món, cập nhật trạng thái, xoá đơn
-- Tab **Thống kê**: 4 chỉ số tổng quan, lọc khoảng ngày, 3 biểu đồ (doanh thu theo ngày, top món bán chạy, doanh thu theo danh mục)
+- Tab **Đơn hàng**: danh sách đơn, tìm kiếm/lọc trạng thái, tạo đơn nhiều món (chỉ chọn món đang bán), cập nhật trạng thái, xoá đơn
+- Tab **Thống kê**: 4 chỉ số tổng quan, lọc khoảng ngày, 3 biểu đồ (doanh thu theo ngày, top món bán chạy, doanh thu theo danh mục); doanh thu, đơn hàng, món đã bán chỉ tính đơn `paid`
 - Tab **Người dùng** (chỉ admin): CRUD tài khoản, tìm kiếm/lọc vai trò, bật/tắt trạng thái hoạt động
 - Seed data: 6 danh mục, 49 món (5 món ngừng bán, thứ tự ID ngẫu nhiên), 45 đơn hàng đủ 3 trạng thái (chờ xử lý / đã thanh toán / đã huỷ), 3 tài khoản demo
 

@@ -89,6 +89,16 @@ class OrderItemSerializer(serializers.ModelSerializer):
         )
         extra_kwargs = {"unit_price": {"required": False}}
 
+    def validate_menu_item(self, value):
+        if not value.is_available:
+            raise serializers.ValidationError("Món này đang ngừng bán.")
+        return value
+
+    def validate_quantity(self, value):
+        if value < 1:
+            raise serializers.ValidationError("Số lượng phải lớn hơn 0.")
+        return value
+
     def get_subtotal(self, obj):
         return obj.subtotal
 

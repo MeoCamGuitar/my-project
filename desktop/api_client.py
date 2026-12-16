@@ -35,6 +35,18 @@ class ApiError(Exception):
     pass
 
 
+class SessionExpired(ApiError):
+    pass
+
+
+def show_api_error(parent, title, error):
+    if isinstance(error, SessionExpired):
+        return
+    from tkinter import messagebox
+
+    messagebox.showerror(title, str(error), parent=parent)
+
+
 class ApiClient:
     def __init__(self, base_url=None):
         self.base_url = (
@@ -42,24 +54,63 @@ class ApiClient:
             or os.environ.get("CAFE_API_URL")
             or "http://127.0.0.1:8000/api"
         ).rstrip("/")
+        self.on_session_expired = None
 
-    def request(self, method, path, auth=True, **kwargs):
-        if not path.endswith("/"):
-            path += "/"
-        url = f"{self.base_url}/{path.lstrip('/')}"
+    def _send(self, method, url, auth, **kwargs):
         headers = kwargs.pop("headers", {})
         if auth and session.access:
             headers["Authorization"] = f"Bearer {session.access}"
         try:
-            response = requests.request(
+            return requests.request(
                 method, url, headers=headers, timeout=15, **kwargs
             )
         except requests.RequestException as exc:
             raise ApiError(f"Không kết nối được máy chủ: {exc}") from exc
 
+    def _refresh_token(self):
+        if not session.refresh:
+            return False
+        try:
+            response = requests.post(
+                f"{self.base_url}/auth/refresh/",
+                json={"refresh": session.refresh},
+                timeout=15,
+            )
+        except requests.RequestException:
+            return False
+        if not response.ok:
+            return False
+        try:
+            data = response.json()
+        except ValueError:
+            return False
+        access = data.get("access")
+        if not access:
+            return False
+        session.access = access
+        if data.get("refresh"):
+            session.refresh = data["refresh"]
+        return True
+
+    def _expire_session(self):
+        session.clear()
+        if self.on_session_expired:
+            self.on_session_expired()
+        raise SessionExpired("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.")
+
+    def request(self, method, path, auth=True, **kwargs):
+        if not path.endswith("/"):
+            path += "/"
+        url = f"{self.base_url}/{path.lstrip('/')}"
+        response = self._send(method, url, auth, **kwargs)
         if response.status_code == 401:
-            session.clear()
-            raise ApiError("Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.")
+            if not auth:
+                raise ApiError(self._extract_error(response))
+            if not self._refresh_token():
+                self._expire_session()
+            response = self._send(method, url, auth, **kwargs)
+            if response.status_code == 401:
+                self._expire_session()
         if not response.ok:
             raise ApiError(self._extract_error(response))
         if response.status_code == 204 or not response.content:

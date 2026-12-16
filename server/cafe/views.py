@@ -133,6 +133,10 @@ def revenue_sum():
     )
 
 
+def paid_items():
+    return OrderItem.objects.filter(order__status=Order.Status.PAID)
+
+
 def parse_date(value, default):
     if not value:
         return default
@@ -153,14 +157,16 @@ def parse_date_range(request):
 
 class SummaryView(APIView):
     def get(self, request):
-        totals = OrderItem.objects.aggregate(
+        totals = paid_items().aggregate(
             total_revenue=revenue_sum(),
             total_items_sold=Sum("quantity"),
         )
         return Response(
             {
                 "total_revenue": totals["total_revenue"] or Decimal("0.00"),
-                "total_orders": Order.objects.count(),
+                "total_orders": Order.objects.filter(
+                    status=Order.Status.PAID
+                ).count(),
                 "total_items_sold": totals["total_items_sold"] or 0,
                 "menu_items_count": MenuItem.objects.count(),
             }
@@ -171,7 +177,7 @@ class RevenueByDayView(APIView):
     def get(self, request):
         date_from, date_to = parse_date_range(request)
         rows = (
-            OrderItem.objects.filter(
+            paid_items().filter(
                 order__created_at__date__range=(date_from, date_to)
             )
             .annotate(day=TruncDate("order__created_at"))
@@ -205,7 +211,7 @@ class TopItemsView(APIView):
         except (TypeError, ValueError):
             limit = 5
         rows = (
-            OrderItem.objects.values("menu_item_id", "menu_item__name")
+            paid_items().values("menu_item_id", "menu_item__name")
             .annotate(total_quantity=Sum("quantity"), revenue=revenue_sum())
             .order_by("-total_quantity")[:limit]
         )
@@ -225,7 +231,7 @@ class TopItemsView(APIView):
 class RevenueByCategoryView(APIView):
     def get(self, request):
         rows = (
-            OrderItem.objects.values("menu_item__category__name")
+            paid_items().values("menu_item__category__name")
             .annotate(total_quantity=Sum("quantity"), revenue=revenue_sum())
             .order_by("-revenue")
         )

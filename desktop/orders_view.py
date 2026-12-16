@@ -2,7 +2,7 @@ import tkinter as tk
 from datetime import datetime
 from tkinter import messagebox, ttk
 
-from desktop.api_client import ApiError, api
+from desktop.api_client import ApiError, api, show_api_error
 
 PAGE_SIZE = 20
 STATUS_LABELS = {
@@ -265,20 +265,21 @@ class OrdersView(ttk.Frame):
         self.next_btn.pack(side="left")
 
     def refresh(self):
-        self._load_items()
-        self._load_orders()
+        if self._load_items():
+            self._load_orders()
 
     def _load_items(self):
         try:
-            items = api.list_all("items", ordering="id")
+            items = api.list_all("items", ordering="id", is_available="true")
         except ApiError as exc:
-            messagebox.showerror("Lỗi tải thực đơn", str(exc), parent=self)
-            return
+            show_api_error(self, "Lỗi tải thực đơn", exc)
+            return False
         self.items_by_name = {item["name"]: item for item in items}
         names = list(self.items_by_name)
         self.item_combo.configure(values=names)
         if self.item_combo.get() not in names:
             self.item_combo.set(names[0] if names else "")
+        return True
 
     def _load_orders(self):
         params = {"page": self.page, "ordering": "-id"}
@@ -291,7 +292,7 @@ class OrdersView(ttk.Frame):
         try:
             data = api.get("orders", **params)
         except ApiError as exc:
-            messagebox.showerror("Lỗi tải đơn hàng", str(exc), parent=self)
+            show_api_error(self, "Lỗi tải đơn hàng", exc)
             return
         self.total_count = data["count"]
         results = data["results"]
@@ -398,7 +399,7 @@ class OrdersView(ttk.Frame):
         try:
             action()
         except ApiError as exc:
-            messagebox.showerror(title, str(exc), parent=self)
+            show_api_error(self, title, exc)
             return False
         return True
 
@@ -453,7 +454,7 @@ class OrdersView(ttk.Frame):
         try:
             order = api.get(f"orders/{order_id}/")
         except ApiError as exc:
-            messagebox.showerror("Lỗi tải đơn", str(exc), parent=self)
+            show_api_error(self, "Lỗi tải đơn", exc)
             return
         self.selected_id = order_id
         self._show_order(order)

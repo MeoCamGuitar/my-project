@@ -88,6 +88,7 @@ class CafeApp(tk.Tk):
     def __init__(self):
         super().__init__()
         self.current = None
+        api.on_session_expired = self.handle_session_expired
         self.show_login()
 
     def swap(self, frame):
@@ -104,10 +105,16 @@ class CafeApp(tk.Tk):
         self.geometry(f"{width}x{height}+{x}+{y}")
         self.minsize(*min_size)
 
-    def show_login(self):
+    def show_login(self, message=""):
         self.title("Đăng nhập — Café TLU")
         self.resize_window(*LOGIN_SIZE, resizable=False, min_size=LOGIN_SIZE)
-        self.swap(LoginFrame(self, on_success=self.show_main))
+        frame = LoginFrame(self, on_success=self.show_main)
+        self.swap(frame)
+        if message:
+            frame.status_label.configure(text=message)
+
+    def handle_session_expired(self):
+        self.show_login(message="Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.")
 
     def show_main(self):
         self.title("Café TLU — Quản lý quán café")

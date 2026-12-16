@@ -1,5 +1,5 @@
 from datetime import date, timedelta
-from tkinter import messagebox, ttk
+from tkinter import ttk
 
 import matplotlib
 
@@ -8,7 +8,7 @@ matplotlib.use("TkAgg")
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 
-from desktop.api_client import ApiError, api
+from desktop.api_client import ApiError, api, show_api_error
 
 
 def _money(value):
@@ -113,7 +113,7 @@ class ReportsView(ttk.Frame):
             top_items = api.get("reports/top-items", limit=10)
             by_category = api.get("reports/by-category")
         except ApiError as exc:
-            messagebox.showerror("Lỗi tải thống kê", str(exc), parent=self)
+            show_api_error(self, "Lỗi tải thống kê", exc)
             return
         self._update_summary(summary)
         self._draw_by_day(by_day["results"])

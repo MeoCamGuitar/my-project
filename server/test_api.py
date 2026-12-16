@@ -117,3 +117,138 @@ def test_by_category_report(api, staff_user, paid_order):
     assert response.status_code == 200
     assert response.data[0]["category"] == "Cà phê"
     assert response.data[0]["quantity"] == 2
+
+
+@pytest.mark.django_db
+def test_reports_only_count_paid_orders(api, staff_user, paid_order, menu_item):
+    pending = Order.objects.create(
+        status=Order.Status.PENDING, created_by=staff_user
+    )
+    OrderItem.objects.create(
+        order=pending,
+        menu_item=menu_item,
+        quantity=3,
+        unit_price=menu_item.price,
+    )
+    cancelled = Order.objects.create(
+        status=Order.Status.CANCELLED, created_by=staff_user
+    )
+    OrderItem.objects.create(
+        order=cancelled,
+        menu_item=menu_item,
+        quantity=4,
+        unit_price=menu_item.price,
+    )
+    api.force_authenticate(staff_user)
+
+    summary = api.get("/api/reports/summary/").data
+    assert summary["total_orders"] == 1
+    assert float(summary["total_revenue"]) == 58000.0
+    assert summary["total_items_sold"] == 2
+    assert summary["menu_items_count"] == 1
+
+    by_day = api.get("/api/reports/revenue-by-day/").data["results"]
+    assert len(by_day) == 1
+    assert float(by_day[0]["revenue"]) == 58000.0
+    assert by_day[0]["orders"] == 1
+
+    top_items = api.get("/api/reports/top-items/").data
+    assert top_items[0]["quantity"] == 2
+    assert float(top_items[0]["revenue"]) == 58000.0
+
+    by_category = api.get("/api/reports/by-category/").data
+    assert by_category[0]["quantity"] == 2
+    assert float(by_category[0]["revenue"]) == 58000.0
+
+
+@pytest.mark.django_db
+def test_admin_can_filter_users(api, admin_user, staff_user):
+    locked = User.objects.create_user(
+        username="locked2",
+        password="secret123",
+        role=User.Role.STAFF,
+        is_active=False,
+    )
+    api.force_authenticate(admin_user)
+
+    response = api.get("/api/users/?role=admin")
+    assert response.status_code == 200
+    assert [user["username"] for user in response.data["results"]] == ["admin2"]
+
+    response = api.get("/api/users/?is_active=false")
+    assert response.status_code == 200
+    assert [user["username"] for user in response.data["results"]] == [
+        locked.username
+    ]
+
+
+@pytest.mark.django_db
+def test_unavailable_item_cannot_be_ordered(api, staff_user, menu_item):
+    menu_item.is_available = False
+    menu_item.save()
+    api.force_authenticate(staff_user)
+    response = api.post(
+        "/api/orders/",
+        {"items": [{"menu_item": menu_item.id, "quantity": 1}]},
+        format="json",
+    )
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_order_quantity_must_be_positive(api, staff_user, menu_item):
+    api.force_authenticate(staff_user)
+    response = api.post(
+        "/api/orders/",
+        {"items": [{"menu_item": menu_item.id, "quantity": 0}]},
+        format="json",
+    )
+    assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_staff_can_update_order_status(api, staff_user, paid_order):
+    api.force_authenticate(staff_user)
+    response = api.patch(
+        f"/api/orders/{paid_order.id}/",
+        {"status": Order.Status.CANCELLED},
+        format="json",
+    )
+    assert response.status_code == 200
+    paid_order.refresh_from_db()
+    assert paid_order.status == Order.Status.CANCELLED
+
+
+@pytest.mark.django_db
+def test_locked_user_cannot_login(client):
+    User.objects.create_user(
+        username="locked",
+        password="secret123",
+        role=User.Role.STAFF,
+        is_active=False,
+    )
+    response = client.post(
+        "/api/auth/login/",
+        data={"username": "locked", "password": "secret123"},
+        content_type="application/json",
+    )
+    assert response.status_code == 401
+
+
+@pytest.mark.django_db
+def test_refresh_token_returns_new_access(client):
+    User.objects.create_user(
+        username="staff3", password="secret123", role=User.Role.STAFF
+    )
+    login = client.post(
+        "/api/auth/login/",
+        data={"username": "staff3", "password": "secret123"},
+        content_type="application/json",
+    )
+    response = client.post(
+        "/api/auth/refresh/",
+        data={"refresh": login.json()["refresh"]},
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    assert response.json()["access"]
