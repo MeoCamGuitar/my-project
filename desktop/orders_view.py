@@ -79,6 +79,7 @@ class OrdersView(ttk.Frame):
         self.search_entry.bind("<FocusIn>", self._clear_search_placeholder)
         self.search_entry.bind("<FocusOut>", self._restore_search_placeholder)
         self.search_entry.bind("<Return>", lambda _event: self.handle_search())
+        _label(bar, "Trạng thái").pack(side="left", padx=(0, 4))
         self.status_filter = ttk.Combobox(bar, state="readonly", width=15)
         self.status_filter.configure(values=["Tất cả"] + list(STATUS_LABELS.values()))
         self.status_filter.set("Tất cả")
@@ -178,7 +179,7 @@ class OrdersView(ttk.Frame):
         _label(create, "Món").grid(
             row=2, column=0, sticky="w", padx=(0, 8), pady=2
         )
-        self.item_combo = ttk.Combobox(create, state="readonly", width=18)
+        self.item_combo = ttk.Combobox(create, state="readonly", width=26)
         self.item_combo.grid(row=2, column=1, sticky="ew", pady=2)
         _label(create, "Số lượng").grid(
             row=3, column=0, sticky="w", padx=(0, 8), pady=2
@@ -215,7 +216,10 @@ class OrdersView(ttk.Frame):
         cart_scroll.grid(row=0, column=1, sticky="ns")
         summary_row = ttk.Frame(create)
         summary_row.grid(row=5, column=0, columnspan=2, sticky="ew")
-        _button(summary_row, "Bỏ món", self.remove_cart_item).pack(side="left")
+        self.remove_cart_btn = _button(
+            summary_row, "Bỏ món", self.remove_cart_item
+        )
+        self.remove_cart_btn.pack(side="left")
         self.total_label = _label(summary_row, "Tổng: 0 đ")
         self.total_label.pack(side="right")
         actions = ttk.Frame(create)
@@ -256,7 +260,8 @@ class OrdersView(ttk.Frame):
             sel_actions, "Xoá đơn", self.handle_delete_order
         )
         self.delete_order_btn.grid(row=0, column=1, sticky="ew", padx=(4, 0))
-        self._set_locked_actions(False)
+        self._refresh_cart()
+        self._set_order_action_state(locked=False)
 
     def _build_pagination(self):
         bar = ttk.Frame(self)
@@ -286,6 +291,8 @@ class OrdersView(ttk.Frame):
         return True
 
     def _load_orders(self):
+        if self.selected_id is not None:
+            self.clear_selected()
         params = {"page": self.page, "ordering": "-id"}
         term = self._search_term()
         if term:
@@ -390,6 +397,12 @@ class OrdersView(ttk.Frame):
                 ),
             )
         self.total_label.configure(text=f"Tổng: {_money(total)}")
+        self._update_cart_actions()
+
+    def _update_cart_actions(self):
+        self.remove_cart_btn.configure(
+            state="normal" if self.cart else "disabled"
+        )
 
     def clear_order_form(self):
         self.customer_entry.delete(0, "end")
@@ -441,17 +454,21 @@ class OrdersView(ttk.Frame):
             return "break"
         return None
 
-    def _set_locked_actions(self, locked):
-        state = "disabled" if locked else "normal"
+    def _set_order_action_state(self, locked=False):
+        enabled = self.selected_id is not None and not locked
+        state = "normal" if enabled else "disabled"
         self.update_status_btn.configure(state=state)
         self.delete_order_btn.configure(state=state)
+        self.status_combo.configure(
+            state="readonly" if enabled else "disabled"
+        )
 
     def clear_selected(self):
         self.selected_id = None
         self.selected_status = None
         self.order_info.configure(text="Chưa chọn đơn.")
         self.status_combo.set("")
-        self._set_locked_actions(False)
+        self._set_order_action_state(locked=False)
         if self.tree.selection():
             self.tree.selection_remove(*self.tree.selection())
 
@@ -493,7 +510,7 @@ class OrdersView(ttk.Frame):
         self.status_combo.set(
             STATUS_LABELS.get(order["status"], order["status"])
         )
-        self._set_locked_actions(locked)
+        self._set_order_action_state(locked=locked)
 
     def handle_update_status(self):
         if self.selected_id is None:

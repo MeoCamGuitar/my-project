@@ -55,6 +55,7 @@ class UsersView(ttk.Frame):
         self.search_entry.bind("<FocusIn>", self._clear_search_placeholder)
         self.search_entry.bind("<FocusOut>", self._restore_search_placeholder)
         self.search_entry.bind("<Return>", lambda _event: self.handle_search())
+        _label(bar, "Vai trò").pack(side="left", padx=(0, 4))
         self.role_filter = ttk.Combobox(bar, state="readonly", width=15)
         self.role_filter.configure(values=["Tất cả"] + list(ROLE_LABELS.values()))
         self.role_filter.set("Tất cả")

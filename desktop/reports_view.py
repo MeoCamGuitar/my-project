@@ -1,4 +1,5 @@
 from datetime import date, timedelta
+from math import ceil
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
@@ -19,6 +20,23 @@ def _money(value):
         return f"{float(value):,.0f} đ"
     except (TypeError, ValueError):
         return str(value)
+
+
+def _count(value):
+    try:
+        return f"{int(value):,}"
+    except (TypeError, ValueError):
+        return str(value)
+
+
+def _tick_positions(count, max_ticks=10):
+    if count <= 0:
+        return []
+    step = max(1, ceil(count / max_ticks))
+    positions = list(range(0, count, step))
+    if positions[-1] != count - 1:
+        positions.append(count - 1)
+    return positions
 
 
 class ReportsView(ttk.Frame):
@@ -183,9 +201,9 @@ class ReportsView(ttk.Frame):
     def _update_summary(self, summary):
         values = {
             "total_revenue": _money(summary["total_revenue"]),
-            "total_orders": summary["total_orders"],
-            "total_items_sold": summary["total_items_sold"],
-            "menu_items_count": summary["menu_items_count"],
+            "total_orders": _count(summary["total_orders"]),
+            "total_items_sold": _count(summary["total_items_sold"]),
+            "menu_items_count": _count(summary["menu_items_count"]),
         }
         for key, (label, title) in self.summary_labels.items():
             label.configure(text=f"{title}: {values[key]}")
@@ -207,9 +225,22 @@ class ReportsView(ttk.Frame):
         if rows:
             labels = [f"{row['date'][8:10]}/{row['date'][5:7]}" for row in rows]
             values = [float(row["revenue"]) / 1_000_000 for row in rows]
-            axes.plot(range(len(rows)), values, marker="o", linewidth=1.5)
-            axes.set_xticks(range(len(labels)))
-            axes.set_xticklabels(labels, rotation=45, ha="right", fontsize=8)
+            marker_options = (
+                {"marker": "o", "markersize": 4}
+                if len(rows) <= 31
+                else {}
+            )
+            axes.plot(
+                range(len(rows)),
+                values,
+                linewidth=1.5,
+                **marker_options,
+            )
+            tick_positions = _tick_positions(len(labels))
+            axes.set_xticks(tick_positions)
+            axes.set_xticklabels(
+                [labels[index] for index in tick_positions], fontsize=8
+            )
             axes.set_ylabel("Triệu đồng")
             axes.grid(axis="y", alpha=0.3)
         else:

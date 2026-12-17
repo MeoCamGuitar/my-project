@@ -199,6 +199,8 @@ Service dùng chung `server/cafe/services.py`, chỉ tính các đơn `paid`:
 - Ba biểu đồ matplotlib nhúng: doanh thu theo ngày (đường), top 10 món bán chạy
   (thanh ngang), doanh thu theo danh mục (thanh đứng); có thông báo “Không có
   dữ liệu” khi khoảng ngày rỗng.
+- Với khoảng lọc dài (ví dụ 90 ngày), biểu đồ doanh thu theo ngày lấy mẫu
+  khoảng 10–11 mốc trục ngày và không vẽ marker dày để nhãn không chồng nhau.
 - Ngày nhập sai hoặc `Từ ngày > Đến ngày` hiện lỗi tại chỗ, không gọi API.
 - **Xuất Excel**: gọi `/api/reports/export/` theo đúng khoảng đang nhập; hộp
   thoại lưu tên `bao-cao-YYYYMMDD-YYYYMMDD.xlsx`; báo lỗi rõ ràng nếu không
@@ -215,6 +217,9 @@ Service dùng chung `server/cafe/services.py`, chỉ tính các đơn `paid`:
 
 - Admin: 4 tab `Thực đơn`, `Đơn hàng`, `Thống kê`, `Người dùng`.
 - Nhân viên: 2 tab `Thực đơn (chỉ xem)`, `Đơn hàng của tôi`.
+- Cửa sổ chính mặc định 1100×720, kích thước tối thiểu 1100×700. Các bộ lọc có
+  nhãn Danh mục/Trạng thái/Vai trò; nút cập nhật trạng thái, xoá đơn bị vô hiệu
+  hoá khi chưa chọn đơn và nút Bỏ món bị vô hiệu hoá khi giỏ hàng trống.
 - Dùng hoàn toàn widget Tkinter/ttk mặc định; đã bỏ theme trang trí. Không
   import thư viện giao diện ngoài.
 

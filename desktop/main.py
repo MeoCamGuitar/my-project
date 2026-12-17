@@ -121,7 +121,7 @@ class CafeApp(tk.Tk):
 
     def show_main(self):
         self.title("Café TLU — Quản lý quán café")
-        self.resize_window(*MAIN_SIZE, resizable=True, min_size=(900, 700))
+        self.resize_window(*MAIN_SIZE, resizable=True, min_size=(1100, 700))
         self.swap(MainWindow(self, on_logout=self.show_login))
 
 
