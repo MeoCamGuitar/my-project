@@ -73,11 +73,14 @@ class MainWindow(ttk.Frame):
     def _build_tabs(self):
         notebook = ttk.Notebook(self)
         notebook.pack(fill="both", expand=True)
-        notebook.add(MenuView(notebook), text="Thực đơn")
-        notebook.add(OrdersView(notebook), text="Đơn hàng")
-        notebook.add(ReportsView(notebook), text="Thống kê")
         if session.is_admin:
+            notebook.add(MenuView(notebook), text="Thực đơn")
+            notebook.add(OrdersView(notebook), text="Đơn hàng")
+            notebook.add(ReportsView(notebook), text="Thống kê")
             notebook.add(UsersView(notebook), text="Người dùng")
+        else:
+            notebook.add(MenuView(notebook), text="Thực đơn (chỉ xem)")
+            notebook.add(OrdersView(notebook), text="Đơn hàng của tôi")
 
     def handle_logout(self):
         session.clear()

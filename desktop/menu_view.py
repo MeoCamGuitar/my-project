@@ -1,7 +1,7 @@
 import tkinter as tk
 from tkinter import messagebox, ttk
 
-from desktop.api_client import ApiError, api, show_api_error
+from desktop.api_client import ApiError, api, session, show_api_error
 
 PAGE_SIZE = 20
 COLUMNS = ("id", "name", "category", "price", "unit", "status")
@@ -20,6 +20,7 @@ def _label(parent, text):
 class MenuView(ttk.Frame):
     def __init__(self, master):
         super().__init__(master, padding=16)
+        self.can_manage = session.is_admin
         self.page, self.total_pages, self.total_count = 1, 1, 0
         self.selected_id = None
         self.categories = []
@@ -29,6 +30,8 @@ class MenuView(ttk.Frame):
         self._build_toolbar()
         self._build_table()
         self._build_form()
+        if not self.can_manage:
+            self.right.grid_remove()
         self._build_pagination()
         self.refresh()
 
@@ -65,7 +68,8 @@ class MenuView(ttk.Frame):
 
     def _build_table(self):
         wrap = ttk.Frame(self)
-        wrap.grid(row=1, column=0, sticky="nsew", padx=(0, 16))
+        right_padding = (0, 16) if self.can_manage else 0
+        wrap.grid(row=1, column=0, sticky="nsew", padx=right_padding)
         wrap.rowconfigure(0, weight=1)
         wrap.columnconfigure(0, weight=1)
         self.tree = ttk.Treeview(wrap, columns=COLUMNS, show="headings", selectmode="browse", height=14)
@@ -73,8 +77,9 @@ class MenuView(ttk.Frame):
             self.tree.heading(column, text=HEADINGS[column])
             self.tree.column(column, width=WIDTHS[column], anchor="center" if column in ("id", "unit", "status") else "w")
         self.tree.grid(row=0, column=0, sticky="nsew")
-        self.tree.bind("<<TreeviewSelect>>", self.on_select)
-        self.tree.bind("<Button-1>", self.on_tree_click)
+        if self.can_manage:
+            self.tree.bind("<<TreeviewSelect>>", self.on_select)
+            self.tree.bind("<Button-1>", self.on_tree_click)
         self.tree.bind("<Configure>", self.resize_columns)
 
     def resize_columns(self, _event=None):
@@ -215,6 +220,8 @@ class MenuView(ttk.Frame):
         self._load_items()
 
     def on_tree_click(self, event):
+        if not self.can_manage:
+            return None
         row_id = self.tree.identify_row(event.y)
         if row_id and self.selected_id is not None and row_id == str(self.selected_id):
             self.handle_clear()
@@ -222,6 +229,8 @@ class MenuView(ttk.Frame):
         return None
 
     def on_select(self, _event=None):
+        if not self.can_manage:
+            return
         selection = self.tree.selection()
         if not selection:
             return

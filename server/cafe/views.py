@@ -1,17 +1,16 @@
-from datetime import date, timedelta
-from decimal import Decimal
+from io import BytesIO
 
 from django.contrib.auth import authenticate
-from django.db.models import Count, DecimalField, ExpressionWrapper, F, Sum
-from django.db.models.functions import TruncDate
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from rest_framework import status, viewsets
-from rest_framework.permissions import AllowAny, BasePermission, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from cafe.models import Category, MenuItem, Order, OrderItem, User
+from cafe.models import Category, MenuItem, Order, User
+from cafe.permissions import IsAdmin, IsAdminOrReadOnly
+from cafe.exports import build_report_workbook
 from cafe.serializers import (
     CategorySerializer,
     LoginSerializer,
@@ -19,12 +18,13 @@ from cafe.serializers import (
     OrderSerializer,
     UserSerializer,
 )
-
-
-class IsAdmin(BasePermission):
-    def has_permission(self, request, view):
-        user = request.user
-        return bool(user and user.is_authenticated and user.is_admin_role)
+from cafe.services import (
+    get_revenue_by_category,
+    get_revenue_by_day,
+    get_summary,
+    get_top_items,
+    parse_date_range,
+)
 
 
 def health(request):
@@ -87,6 +87,7 @@ class UserViewSet(viewsets.ModelViewSet):
 class CategoryViewSet(viewsets.ModelViewSet):
     queryset = Category.objects.all()
     serializer_class = CategorySerializer
+    permission_classes = [IsAdminOrReadOnly]
     search_fields = ["name"]
     ordering_fields = ["id", "name", "created_at"]
 
@@ -94,6 +95,7 @@ class CategoryViewSet(viewsets.ModelViewSet):
 class MenuItemViewSet(viewsets.ModelViewSet):
     queryset = MenuItem.objects.select_related("category")
     serializer_class = MenuItemSerializer
+    permission_classes = [IsAdminOrReadOnly]
     search_fields = ["name", "description"]
     ordering_fields = ["id", "name", "price", "created_at"]
 
@@ -113,11 +115,15 @@ class OrderViewSet(viewsets.ModelViewSet):
         "items__menu_item"
     )
     serializer_class = OrderSerializer
+    permission_classes = [IsAuthenticated]
     search_fields = ["customer_name", "note"]
     ordering_fields = ["id", "created_at", "status"]
 
     def get_queryset(self):
         queryset = super().get_queryset()
+        user = self.request.user
+        if user.is_authenticated and not user.is_admin_role:
+            queryset = queryset.filter(created_by=user)
         status_value = self.request.query_params.get("status")
         if status_value:
             queryset = queryset.filter(status=status_value)
@@ -133,124 +139,67 @@ class OrderViewSet(viewsets.ModelViewSet):
         return super().destroy(request, *args, **kwargs)
 
 
-def revenue_sum():
-    return Sum(
-        ExpressionWrapper(
-            F("quantity") * F("unit_price"),
-            output_field=DecimalField(max_digits=14, decimal_places=2),
-        )
-    )
-
-
-def paid_items():
-    return OrderItem.objects.filter(order__status=Order.Status.PAID)
-
-
-def parse_date(value, default):
-    if not value:
-        return default
-    try:
-        return date.fromisoformat(value)
-    except (TypeError, ValueError):
-        return default
-
-
-def parse_date_range(request):
-    today = date.today()
-    date_from = parse_date(
-        request.query_params.get("from"), today - timedelta(days=29)
-    )
-    date_to = parse_date(request.query_params.get("to"), today)
-    return date_from, date_to
-
-
 class SummaryView(APIView):
+    permission_classes = [IsAdmin]
+
     def get(self, request):
-        totals = paid_items().aggregate(
-            total_revenue=revenue_sum(),
-            total_items_sold=Sum("quantity"),
-        )
-        return Response(
-            {
-                "total_revenue": totals["total_revenue"] or Decimal("0.00"),
-                "total_orders": Order.objects.filter(
-                    status=Order.Status.PAID
-                ).count(),
-                "total_items_sold": totals["total_items_sold"] or 0,
-                "menu_items_count": MenuItem.objects.count(),
-            }
-        )
+        date_from, date_to = parse_date_range(request.query_params)
+        return Response(get_summary(date_from, date_to))
 
 
 class RevenueByDayView(APIView):
+    permission_classes = [IsAdmin]
+
     def get(self, request):
-        date_from, date_to = parse_date_range(request)
-        rows = (
-            paid_items().filter(
-                order__created_at__date__range=(date_from, date_to)
-            )
-            .annotate(day=TruncDate("order__created_at"))
-            .values("day")
-            .annotate(
-                revenue=revenue_sum(),
-                orders=Count("order", distinct=True),
-            )
-            .order_by("day")
-        )
+        date_from, date_to = parse_date_range(request.query_params)
         return Response(
             {
                 "from": date_from.isoformat(),
                 "to": date_to.isoformat(),
-                "results": [
-                    {
-                        "date": row["day"].isoformat(),
-                        "revenue": row["revenue"] or Decimal("0.00"),
-                        "orders": row["orders"],
-                    }
-                    for row in rows
-                ],
+                "results": get_revenue_by_day(date_from, date_to),
             }
         )
 
 
 class TopItemsView(APIView):
+    permission_classes = [IsAdmin]
+
     def get(self, request):
+        date_from, date_to = parse_date_range(request.query_params)
         try:
             limit = max(1, min(int(request.query_params.get("limit", 5)), 50))
         except (TypeError, ValueError):
             limit = 5
-        rows = (
-            paid_items().values("menu_item_id", "menu_item__name")
-            .annotate(total_quantity=Sum("quantity"), revenue=revenue_sum())
-            .order_by("-total_quantity")[:limit]
-        )
-        return Response(
-            [
-                {
-                    "menu_item_id": row["menu_item_id"],
-                    "name": row["menu_item__name"],
-                    "quantity": row["total_quantity"],
-                    "revenue": row["revenue"] or Decimal("0.00"),
-                }
-                for row in rows
-            ]
-        )
+        return Response(get_top_items(date_from, date_to, limit))
 
 
 class RevenueByCategoryView(APIView):
+    permission_classes = [IsAdmin]
+
     def get(self, request):
-        rows = (
-            paid_items().values("menu_item__category__name")
-            .annotate(total_quantity=Sum("quantity"), revenue=revenue_sum())
-            .order_by("-revenue")
+        date_from, date_to = parse_date_range(request.query_params)
+        return Response(get_revenue_by_category(date_from, date_to))
+
+
+class ReportExportView(APIView):
+    permission_classes = [IsAdmin]
+
+    def get(self, request):
+        date_from, date_to = parse_date_range(request.query_params)
+        workbook = build_report_workbook(date_from, date_to)
+        buffer = BytesIO()
+        workbook.save(buffer)
+        filename = (
+            f"bao-cao-{date_from:%Y%m%d}-{date_to:%Y%m%d}.xlsx"
         )
-        return Response(
-            [
-                {
-                    "category": row["menu_item__category__name"],
-                    "quantity": row["total_quantity"],
-                    "revenue": row["revenue"] or Decimal("0.00"),
-                }
-                for row in rows
-            ]
+        response = HttpResponse(
+            buffer.getvalue(),
+            content_type=(
+                "application/vnd.openxmlformats-officedocument."
+                "spreadsheetml.sheet"
+            ),
         )
+        response["Content-Disposition"] = (
+            f'attachment; filename="{filename}"'
+        )
+        return response

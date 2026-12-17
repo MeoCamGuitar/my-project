@@ -2,165 +2,184 @@
 
 Bài tập lớn học phần Python — Đề tài 5.
 
-- **Backend**: Django REST Framework + JWT + MySQL (Docker)
+- **Backend**: Django REST Framework + JWT + MySQL 8 (Docker)
 - **Desktop**: Tkinter/ttk mặc định, gọi REST API bằng JWT
-- **Biểu đồ**: matplotlib (nhúng trong tab Thống kê)
-- **Đóng gói**: PyInstaller
-- **Giao diện**: mặc định của Tkinter
+- **Biểu đồ**: matplotlib nhúng trong tab Thống kê
+- **Xuất báo cáo**: Excel `.xlsx` bằng openpyxl
+- **Đóng gói**: PyInstaller; bộ cài Windows bằng Inno Setup 6
 
-> Tất cả tài liệu nằm trong thư mục `docs/` (README, báo cáo, đề bài, báo cáo mẫu).
+> Tài liệu: [Cài đặt và chạy](setup.md) · [Kịch bản demo](demo.md) ·
+> [Báo cáo](bao-cao.md) ·
+> [Hướng dẫn build/test Windows](huong-dan-test-windows.md) ·
+> [Ảnh minh chứng](screenshots/README.md).
 
 ## Chức năng
 
-- Đăng nhập JWT, phân quyền admin/nhân viên; tự làm mới access token, hết phiên tự quay về màn hình đăng nhập
-- Tab **Thực đơn**: CRUD món, tìm kiếm, lọc danh mục, phân trang 20 món/trang có xoay vòng, chọn món để sửa / bấm lại để bỏ chọn
-- **Quản lý danh mục** nhúng ngay dưới form món (thêm/đổi tên/xoá, đồng bộ combobox và bảng món)
-- Tab **Đơn hàng**: danh sách đơn, tìm kiếm/lọc trạng thái, tạo đơn nhiều món (chỉ chọn món đang bán), cập nhật trạng thái, xoá đơn
-- Tab **Thống kê**: 4 chỉ số tổng quan, lọc khoảng ngày, 3 biểu đồ (doanh thu theo ngày, top món bán chạy, doanh thu theo danh mục); doanh thu, đơn hàng, món đã bán chỉ tính đơn `paid`
-- Tab **Người dùng** (chỉ admin): CRUD tài khoản, tìm kiếm/lọc vai trò, bật/tắt trạng thái hoạt động
-- Seed data: 6 danh mục, 49 món (5 món ngừng bán, thứ tự ID ngẫu nhiên), 45 đơn hàng đủ 3 trạng thái (chờ xử lý / đã thanh toán / đã huỷ), 3 tài khoản demo
+- Đăng nhập JWT (access 8 giờ, refresh 1 ngày); tự làm mới access token khi gặp
+  401; hết hạn thì xoá phiên và quay về màn hình đăng nhập.
+- **Thực đơn**: CRUD món, tìm kiếm, lọc danh mục, phân trang 20 món/trang;
+  chọn món để sửa hoặc bấm lại để bỏ chọn.
+- **Danh mục** nhúng dưới form món (admin): thêm/đổi tên/xoá; combobox và bảng
+  món được làm mới theo.
+- **Đơn hàng**: danh sách, tìm kiếm/lọc trạng thái, tạo đơn nhiều món (chỉ món
+  đang bán), cập nhật trạng thái, xoá đơn. Giá do server tự lấy theo thực đơn.
+  Đơn mới luôn `pending`; chỉ đơn `pending` được sửa/xoá.
+- **Thống kê** (admin): 4 chỉ số tổng quan, lọc khoảng ngày cho cả 4 API báo cáo,
+  3 biểu đồ (doanh thu theo ngày, top món bán chạy, doanh thu theo danh mục).
+  Doanh thu, số đơn và số món đã bán chỉ tính đơn `paid`.
+- **Xuất Excel** (admin): nút **Xuất Excel** dùng đúng khoảng ngày đang lọc, tạo
+  file 4 sheet: `Tổng quan`, `Doanh thu theo ngày`, `Top món bán chạy`,
+  `Doanh thu theo danh mục`.
+- **Người dùng** (chỉ admin): CRUD tài khoản, tìm kiếm/lọc vai trò, bật/tắt
+  trạng thái hoạt động.
+- **Seed data**: 6 danh mục, 49 món (5 món ngừng bán), 45 đơn đủ 3 trạng thái,
+  3 tài khoản demo.
+
+### Phân quyền
+
+| Chức năng | Quản trị (`admin`) | Nhân viên (`staff`) |
+|---|---|---|
+| Đăng nhập, xem thông tin phiên | Có | Có |
+| Xem thực đơn, danh mục | Có | Có (chỉ đọc) |
+| Thêm/sửa/xoá món, danh mục | Có | Không — API trả 403, giao diện ẩn form |
+| Tạo đơn hàng | Có | Có |
+| Xem/sửa/xoá đơn hàng | Tất cả đơn | Chỉ đơn do mình tạo; đơn người khác trả 404 |
+| Xem thống kê, xuất Excel | Có | Không — API trả 403, giao diện không có tab |
+| Quản lý tài khoản | Có | Không — API trả 403, giao diện không có tab |
+
+Quyền được kiểm tra ở backend (`server/cafe/permissions.py`, `views.py`);
+giao diện chỉ ẩn/hiện chức năng cho tương ứng. Tài khoản bị khoá không đăng nhập
+được.
+
+### Quy tắc báo cáo và file Excel
+
+- Cả 4 báo cáo (`summary`, `revenue-by-day`, `top-items`, `by-category`) nhận
+  `from`, `to` dạng `YYYY-MM-DD`. Mặc định là 30 ngày gần nhất, tính đến hôm
+  nay. Thiếu ngày là dùng mặc định; ngày sai định dạng hoặc `from > to` trả 400.
+- Lọc theo `Order.created_at` trong khoảng `[from 00:00, to + 1 ngày 00:00)`
+  theo múi giờ `Asia/Ho_Chi_Minh`; chỉ cộng đơn `paid`.
+- `menu_items_count` (Tổng số món) là toàn bộ thực đơn, không phụ thuộc khoảng
+  ngày. Báo cáo không có dữ liệu trả `0` hoặc danh sách rỗng.
+- `top-items` nhận `limit` từ 1 đến 50 (API mặc định 5); desktop xin top 10 cho
+  biểu đồ, file Excel ghi tối đa 50 món.
+- File xuất có `Content-Disposition` dạng attachment, tên mặc định
+  `bao-cao-YYYYMMDD-YYYYMMDD.xlsx`.
 
 ## Cấu trúc
 
+```text
+compose.yaml                  # MySQL 8 + Django web (gunicorn)
+server/                       # Django REST API, một app cafe
+  cafe/models.py              # User, Category, MenuItem, Order, OrderItem
+  cafe/serializers.py         # Kiểm tra dữ liệu vào/ra
+  cafe/views.py               # CRUD, phân quyền, 4 báo cáo, xuất Excel
+  cafe/services.py            # Lọc ngày, tính toán báo cáo từ đơn paid
+  cafe/exports.py             # Tạo workbook 4 sheet bằng openpyxl
+  cafe/permissions.py         # IsAdmin, IsAdminOrReadOnly
+  test_api.py                 # 43 test pytest
+desktop/                      # Client Tkinter/ttk
+  main.py                     # Đăng nhập, cửa sổ chính, chuyển màn hình
+  menu_view.py                # Thực đơn + quản lý danh mục
+  orders_view.py              # Đơn hàng
+  reports_view.py             # Thống kê + xuất Excel
+  users_view.py               # Người dùng (admin)
+  api_client.py               # Gọi API, lưu phiên, tự refresh token
+  cafe_tlu.spec               # Cấu hình PyInstaller
+  build.sh                    # Build trên macOS/Linux
+  requirements-build.txt      # Thư viện chạy + PyInstaller
+packaging/
+  build_windows.ps1           # Build .exe và gọi Inno Setup trên Windows
+  installer.iss               # Script tạo bộ cài (per-user)
+docs/                         # Tài liệu, đề bài, báo cáo mẫu
 ```
-compose.yaml        # MySQL + Django web
-server/             # Django REST API (một app cafe)
-desktop/            # Tkinter client
-docs/               # README, báo cáo, đề bài, báo cáo mẫu
-```
-
-## Kiến trúc
-
-**Backend** (`server/`) — Django REST Framework, một app `cafe`:
-
-- `models.py`: User, Category, MenuItem, Order, OrderItem
-- `serializers.py`: chuyển dữ liệu model ↔ JSON
-- `views.py`: xác thực, phân quyền, CRUD và API thống kê
-- `urls.py`: tập hợp endpoint dưới `/api/`
-- `config/settings.py`: cấu hình Django (không middleware, chỉ JSON API, phân trang 20)
-
-**Desktop** (`desktop/`) — Tkinter/ttk gọi REST API bằng JWT:
-
-- `main.py`: cửa sổ đăng nhập, cửa sổ chính và chuyển màn hình
-- `menu_view.py`: tab Thực đơn và panel quản lý danh mục nhúng
-- `orders_view.py`: tab Đơn hàng (danh sách, tạo đơn, cập nhật trạng thái, xoá)
-- `reports_view.py`: tab Thống kê (biểu đồ matplotlib)
-- `users_view.py`: tab Người dùng (chỉ admin)
-- `api_client.py`: gọi API và lưu phiên đăng nhập
 
 ## API chính
 
-| Method | Endpoint | Mô tả |
+Tất cả endpoint (trừ `health`, `auth/login`, `auth/refresh`) yêu cầu header
+`Authorization: Bearer <access>`. Các endpoint danh sách trả phân trang 20 dòng
+kèm `count`, `next`, `previous`, `results`.
+
+| Method | Endpoint | Mô tả / quyền |
 |---|---|---|
-| GET | `/api/health/` | Kiểm tra backend |
-| POST | `/api/auth/login/` | Đăng nhập, trả access/refresh token |
+| GET | `/api/health/` | Kiểm tra backend (công khai) |
+| POST | `/api/auth/login/` | Đăng nhập, trả access/refresh token và vai trò |
 | POST | `/api/auth/refresh/` | Làm mới access token |
-| GET | `/api/auth/me/` | Thông tin người dùng hiện tại |
-| CRUD | `/api/categories/` | Danh mục (`ordering`, `search`, phân trang) |
-| CRUD | `/api/items/` | Món (`search`, `category`, `is_available`, `ordering`) |
-| CRUD | `/api/orders/` | Đơn hàng (`status`, `search`, `ordering`) |
-| CRUD | `/api/users/` | Tài khoản (chỉ admin; lọc `role`, `is_active`, `search`) |
-| GET | `/api/reports/summary/` | Tổng doanh thu, tổng đơn, món bán, số món |
-| GET | `/api/reports/revenue-by-day/` | Doanh thu theo ngày (`from`, `to`) |
-| GET | `/api/reports/top-items/` | Món bán chạy (`limit`) |
-| GET | `/api/reports/by-category/` | Doanh thu theo danh mục |
+| GET | `/api/auth/me/` | Người dùng hiện tại |
+| CRUD | `/api/categories/` | Danh mục; ghi chỉ admin (`search`, `ordering`) |
+| CRUD | `/api/items/` | Món; ghi chỉ admin (`search`, `category`, `is_available`, `ordering`) |
+| CRUD | `/api/orders/` | Đơn; nhân viên chỉ thấy/sửa đơn của mình (`status`, `search`, `ordering`) |
+| CRUD | `/api/users/` | Tài khoản, chỉ admin (`search`, `role`, `is_active`, `ordering`) |
+| GET | `/api/reports/summary/` | Chỉ admin; nhận `from`, `to` |
+| GET | `/api/reports/revenue-by-day/` | Chỉ admin; nhận `from`, `to` |
+| GET | `/api/reports/top-items/` | Chỉ admin; `from`, `to`, `limit` |
+| GET | `/api/reports/by-category/` | Chỉ admin; nhận `from`, `to` |
+| GET | `/api/reports/export/` | Chỉ admin; tải file `.xlsx` theo `from`, `to` |
 
-## Chạy backend
+## Chạy nhanh
 
-Trên **Windows PowerShell**:
-
-```powershell
-Copy-Item .env.example .env
-docker compose up --build -d
-```
-
-Trên **macOS/Linux**:
+Yêu cầu: Python 3.12 (có Tkinter), Docker Desktop/Engine và Git. Chi tiết từng
+hệ điều hành, cách sinh khoá bí mật và xử lý sự cố nằm trong
+[Cài đặt và chạy](setup.md).
 
 ```bash
-cp .env.example .env
-docker compose up --build -d
-```
-
-- API: http://localhost:8000/api/
-
-Nạp dữ liệu mẫu (chạy được trên cả Windows PowerShell và macOS/Linux):
-
-```bash
-docker compose exec web python seed_data.py
-```
-
-Tài khoản demo: `admin/admin123` (quản trị), `staff/staff123` (nhân viên), `locked/locked123` (tài khoản bị khoá, đăng nhập sẽ bị từ chối).
-
-Reset dữ liệu về seed sạch:
-
-```bash
-docker compose down -v
+cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
+# Sửa DJANGO_SECRET_KEY trong .env bằng khoá ngẫu nhiên >= 32 ký tự
 docker compose up --build -d
 docker compose exec web python seed_data.py
+python -m desktop.main         # sau khi đã cài requirements vào .venv
 ```
 
-Tạo tài khoản quản trị:
+Tạo khoá bí mật: `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+Container `web` chạy với `DJANGO_DEBUG=false`; nếu `DJANGO_SECRET_KEY` rỗng,
+trùng `dev-insecure-change-me` hoặc ngắn hơn 32 ký tự thì khởi động báo lỗi
+cấu hình. Luôn thay cả giá trị mẫu dài trong `.env.example` bằng khoá riêng.
+API mặc định: `http://127.0.0.1:8000/api/`; đặt `CAFE_API_URL` nếu backend ở
+địa chỉ khác. Dữ liệu MySQL nằm trong volume `mysql_data`, còn
+`docker compose down -v` sẽ **xoá dữ liệu local**.
 
-```bash
-docker compose exec web python manage.py createsuperuser
-```
+Tài khoản demo: `admin/admin123` (quản trị), `staff/staff123` (nhân viên),
+`locked/locked123` (tài khoản bị khoá, đăng nhập bị từ chối).
 
-Dừng backend: `docker compose down`.
+## Kiểm thử
 
-## Chạy desktop
-
-Nên **tạo và kích hoạt môi trường ảo `.venv` trước** khi cài thư viện và chạy app để không cài trực tiếp vào Python hệ thống.
-
-### Windows (PowerShell)
-
-Cài Docker Desktop (bật WSL2) và Python 3.12 từ python.org (bản cài đặt có sẵn Tkinter).
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r desktop\requirements.txt
-python -m desktop.main
-```
-
-Nếu PowerShell chặn `Activate.ps1`:
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
-```
-
-Hoặc chạy trực tiếp bằng Python trong venv mà không cần kích hoạt:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r desktop\requirements.txt
-.\.venv\Scripts\python.exe -m desktop.main
-```
-
-### macOS/Linux
-
-```bash
-brew install python@3.12 python-tk@3.12
-python3.12 -m venv .venv
-source .venv/bin/activate
-pip install -r desktop/requirements.txt
-python -m desktop.main
-```
-
-Đặt `CAFE_API_URL` nếu backend chạy ở địa chỉ khác (mặc định `http://127.0.0.1:8000/api`).
-
-## Kiểm thử backend
-
-Test mặc định dùng SQLite, không cần Docker:
+Test backend dùng SQLite, không cần Docker:
 
 ```bash
 cd server
-python -m pytest
+python -m pytest -o addopts='' -q    # kỳ vọng: 43 passed
+python manage.py check
 ```
+
+Bộ test gồm 43 trường hợp: health, xác thực và khoá tài khoản, refresh token,
+phân quyền admin/staff, bộ lọc ngày và lỗi 400 cho cả 4 báo cáo, quy tắc đơn
+hàng, báo cáo chỉ cộng đơn `paid`, xuất workbook 4 sheet, nhân viên chỉ đọc
+thực đơn và chỉ thấy/sửa đơn của mình. Giao diện desktop được kiểm thử thủ công
+theo checklist; xem [demo.md](demo.md) và
+[huong-dan-test-windows.md](huong-dan-test-windows.md).
+
+`pytest` dùng SQLite nên không cần Docker; `manage.py check` đọc `.env` (mặc
+định MySQL) nên cần backend/Docker đang chạy.
 
 ## Đóng gói desktop
 
 ```bash
+# macOS/Linux: tạo dist/CafeTLU
 bash desktop/build.sh
+
+# Windows: tạo dist\CafeTLU.exe và bộ cài dist\installer\CafeTLU-Setup.exe
+powershell -ExecutionPolicy Bypass -File packaging\build_windows.ps1
 ```
 
-Bản build nằm trong `dist/` (dùng `desktop/cafe_tlu.spec`).
+Build bằng `desktop/cafe_tlu.spec` và `desktop/requirements-build.txt`. Script
+Windows cần Inno Setup 6 (`ISCC.exe`); nếu chưa cài, script vẫn tạo `.exe` và
+báo thiếu bước tạo bộ cài. Bản build trên macOS đã chạy thử ở mức khởi động;
+bộ cài Windows cần được build và kiểm thử trên máy Windows theo
+[huong-dan-test-windows.md](huong-dan-test-windows.md). Các thư mục `dist/`,
+`build/` không đưa vào git.
+
+## Phạm vi hiện tại
+
+Đã có quản lý thực đơn/danh mục, đơn hàng, phân quyền, báo cáo theo ngày và xuất
+Excel. Chưa có ca làm việc/chốt ca, thanh toán idempotent, giao diện web quản
+trị `/manager/`, triển khai public hay các tính năng AI/ML; đề bài không yêu
+cầu các phần này.

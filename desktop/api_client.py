@@ -117,6 +117,21 @@ class ApiClient:
             return None
         return response.json()
 
+    def download(self, path, **params):
+        if not path.endswith("/"):
+            path += "/"
+        url = f"{self.base_url}/{path.lstrip('/')}"
+        response = self._send("GET", url, True, params=params)
+        if response.status_code == 401:
+            if not self._refresh_token():
+                self._expire_session()
+            response = self._send("GET", url, True, params=params)
+            if response.status_code == 401:
+                self._expire_session()
+        if not response.ok:
+            raise ApiError(self._extract_error(response))
+        return response.content
+
     @staticmethod
     def _extract_error(response):
         try:

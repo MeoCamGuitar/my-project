@@ -2,7 +2,10 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 BASE_DIR = Path(__file__).resolve().parent.parent
+DEV_SECRET_KEY = "dev-insecure-change-me"
 
 
 def env_bool(name, default=False):
@@ -12,8 +15,16 @@ def env_bool(name, default=False):
     return value.lower() in {"1", "true", "yes", "on"}
 
 
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "dev-insecure-change-me")
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or DEV_SECRET_KEY
 DEBUG = env_bool("DJANGO_DEBUG", True)
+if not DEBUG and (
+    SECRET_KEY == DEV_SECRET_KEY or len(SECRET_KEY) < 32
+):
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY phải là khoá riêng dài tối thiểu 32 ký tự "
+        "khi DJANGO_DEBUG=false. Sinh khoá bằng lệnh: "
+        "python -c \"import secrets; print(secrets.token_urlsafe(48))\""
+    )
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "*").split(",")

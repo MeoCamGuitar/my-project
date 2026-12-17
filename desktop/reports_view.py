@@ -1,5 +1,6 @@
 from datetime import date, timedelta
-from tkinter import ttk
+from pathlib import Path
+from tkinter import filedialog, messagebox, ttk
 
 import matplotlib
 
@@ -36,7 +37,7 @@ class ReportsView(ttk.Frame):
             ("total_revenue", "Doanh thu"),
             ("total_orders", "Đơn hàng"),
             ("total_items_sold", "Món đã bán"),
-            ("menu_items_count", "Số món"),
+            ("menu_items_count", "Tổng số món"),
         )
         for column, (key, title) in enumerate(metrics):
             label = ttk.Label(bar, text=f"{title}: —")
@@ -57,6 +58,9 @@ class ReportsView(ttk.Frame):
         self.to_entry.insert(0, today.isoformat())
         self.to_entry.pack(side="left", padx=(6, 12))
         ttk.Button(bar, text="Xem", command=self.refresh).pack(side="left")
+        ttk.Button(
+            bar, text="Xuất Excel", command=self.export_excel
+        ).pack(side="left", padx=(8, 0))
         self.status = ttk.Label(bar, text="")
         self.status.pack(side="left", padx=(12, 0))
 
@@ -104,14 +108,22 @@ class ReportsView(ttk.Frame):
             self.status.configure(text=str(exc))
             return
         self.status.configure(text="")
+        date_params = {
+            "from": start.isoformat(),
+            "to": end.isoformat(),
+        }
         try:
-            summary = api.get("reports/summary")
+            summary = api.get("reports/summary", **date_params)
             by_day = api.get(
                 "reports/revenue-by-day",
-                **{"from": start.isoformat(), "to": end.isoformat()},
+                **date_params,
             )
-            top_items = api.get("reports/top-items", limit=10)
-            by_category = api.get("reports/by-category")
+            top_items = api.get(
+                "reports/top-items", limit=10, **date_params
+            )
+            by_category = api.get(
+                "reports/by-category", **date_params
+            )
         except ApiError as exc:
             show_api_error(self, "Lỗi tải thống kê", exc)
             return
@@ -119,6 +131,49 @@ class ReportsView(ttk.Frame):
         self._draw_by_day(by_day["results"])
         self._draw_top_items(top_items)
         self._draw_by_category(by_category)
+
+    def export_excel(self):
+        try:
+            start, end = self._date_range()
+        except ValueError as exc:
+            self.status.configure(text=str(exc))
+            return
+        date_params = {
+            "from": start.isoformat(),
+            "to": end.isoformat(),
+        }
+        try:
+            content = api.download("reports/export", **date_params)
+        except ApiError as exc:
+            show_api_error(self, "Lỗi xuất Excel", exc)
+            return
+        default_name = (
+            f"bao-cao-{start:%Y%m%d}-{end:%Y%m%d}.xlsx"
+        )
+        path = filedialog.asksaveasfilename(
+            parent=self,
+            title="Lưu báo cáo Excel",
+            defaultextension=".xlsx",
+            initialfile=default_name,
+            filetypes=[("Excel workbook", "*.xlsx")],
+        )
+        if not path:
+            return
+        try:
+            Path(path).write_bytes(content)
+        except OSError as exc:
+            messagebox.showerror(
+                "Lỗi lưu tệp",
+                f"Không ghi được tệp:\n{exc}",
+                parent=self,
+            )
+            return
+        self.status.configure(text=f"Đã xuất: {Path(path).name}")
+        messagebox.showinfo(
+            "Xuất Excel thành công",
+            f"Đã lưu báo cáo tại:\n{path}",
+            parent=self,
+        )
 
     def _update_summary(self, summary):
         values = {

@@ -9,6 +9,7 @@ from cafe.views import (
     MenuItemViewSet,
     OrderViewSet,
     RevenueByCategoryView,
+    ReportExportView,
     RevenueByDayView,
     SummaryView,
     TopItemsView,
@@ -36,6 +37,11 @@ urlpatterns = [
         "reports/by-category/",
         RevenueByCategoryView.as_view(),
         name="report-by-category",
+    ),
+    path(
+        "reports/export/",
+        ReportExportView.as_view(),
+        name="report-export",
     ),
     path("", include(router.urls)),
 ]
