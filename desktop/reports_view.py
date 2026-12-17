@@ -11,6 +11,8 @@ from matplotlib.figure import Figure
 
 from desktop.api_client import ApiError, api, show_api_error
 
+DEFAULT_REPORT_DAYS = 90
+
 
 def _money(value):
     try:
@@ -51,7 +53,10 @@ class ReportsView(ttk.Frame):
         today = date.today()
         ttk.Label(bar, text="Từ ngày").pack(side="left")
         self.from_entry = ttk.Entry(bar, width=12)
-        self.from_entry.insert(0, (today - timedelta(days=29)).isoformat())
+        self.from_entry.insert(
+            0,
+            (today - timedelta(days=DEFAULT_REPORT_DAYS - 1)).isoformat(),
+        )
         self.from_entry.pack(side="left", padx=(6, 12))
         ttk.Label(bar, text="Đến ngày").pack(side="left")
         self.to_entry = ttk.Entry(bar, width=12)

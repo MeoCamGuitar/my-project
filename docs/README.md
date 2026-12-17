@@ -32,8 +32,11 @@ Bài tập lớn học phần Python — Đề tài 5.
   `Doanh thu theo danh mục`.
 - **Người dùng** (chỉ admin): CRUD tài khoản, tìm kiếm/lọc vai trò, bật/tắt
   trạng thái hoạt động.
-- **Seed data**: 6 danh mục, 49 món (5 món ngừng bán), 45 đơn đủ 3 trạng thái,
-  3 tài khoản demo.
+- **Seed data**: 6 danh mục, 49 món (5 món ngừng bán), 300 đơn của 300 tên
+  khách khác nhau trải đều 90 ngày gần nhất (260 đơn đã thanh toán, 10 đơn
+  chờ xử lý chỉ trong 10 ngày gần nhất, 30 đơn đã huỷ; mỗi ngày 3–4 đơn và có
+  ít nhất một đơn đã thanh toán). Tài khoản: 1 quản lý, 4 nhân viên (3 đang
+  làm, 1 đã nghỉ nên bị khoá).
 
 ### Phân quyền
 
@@ -54,7 +57,7 @@ giao diện chỉ ẩn/hiện chức năng cho tương ứng. Tài khoản bị 
 ### Quy tắc báo cáo và file Excel
 
 - Cả 4 báo cáo (`summary`, `revenue-by-day`, `top-items`, `by-category`) nhận
-  `from`, `to` dạng `YYYY-MM-DD`. Mặc định là 30 ngày gần nhất, tính đến hôm
+  `from`, `to` dạng `YYYY-MM-DD`. Mặc định là 90 ngày gần nhất, tính đến hôm
   nay. Thiếu ngày là dùng mặc định; ngày sai định dạng hoặc `from > to` trả 400.
 - Lọc theo `Order.created_at` trong khoảng `[from 00:00, to + 1 ngày 00:00)`
   theo múi giờ `Asia/Ho_Chi_Minh`; chỉ cộng đơn `paid`.
@@ -76,7 +79,8 @@ server/                       # Django REST API, một app cafe
   cafe/services.py            # Lọc ngày, tính toán báo cáo từ đơn paid
   cafe/exports.py             # Tạo workbook 4 sheet bằng openpyxl
   cafe/permissions.py         # IsAdmin, IsAdminOrReadOnly
-  test_api.py                 # 43 test pytest
+  test_api.py                 # Test API, phân quyền, báo cáo
+  test_seed_data.py           # Test yêu cầu dữ liệu mẫu
 desktop/                      # Client Tkinter/ttk
   main.py                     # Đăng nhập, cửa sổ chính, chuyển màn hình
   menu_view.py                # Thực đơn + quản lý danh mục
@@ -137,8 +141,13 @@ API mặc định: `http://127.0.0.1:8000/api/`; đặt `CAFE_API_URL` nếu bac
 địa chỉ khác. Dữ liệu MySQL nằm trong volume `mysql_data`, còn
 `docker compose down -v` sẽ **xoá dữ liệu local**.
 
-Tài khoản demo: `admin/admin123` (quản trị), `staff/staff123` (nhân viên),
-`locked/locked123` (tài khoản bị khoá, đăng nhập bị từ chối).
+Nếu database đã có bộ đơn cũ và muốn tạo lại bộ 300 đơn/90 ngày, chạy
+`docker compose exec web python seed_data.py --reset-orders` (lệnh này xoá toàn
+bộ đơn hiện có).
+
+Tài khoản demo: `admin/admin123` (quản lý); `staff/staff123`,
+`staff2/staff123`, `staff3/staff123` (3 nhân viên đang làm); `locked/locked123`
+(nhân viên đã nghỉ, tài khoản bị khoá, đăng nhập bị từ chối).
 
 ## Kiểm thử
 
@@ -146,15 +155,16 @@ Test backend dùng SQLite, không cần Docker:
 
 ```bash
 cd server
-python -m pytest -o addopts='' -q    # kỳ vọng: 43 passed
+python -m pytest -o addopts='' -q    # kỳ vọng: 45 passed
 python manage.py check
 ```
 
-Bộ test gồm 43 trường hợp: health, xác thực và khoá tài khoản, refresh token,
+Bộ test gồm 45 trường hợp: health, xác thực và khoá tài khoản, refresh token,
 phân quyền admin/staff, bộ lọc ngày và lỗi 400 cho cả 4 báo cáo, quy tắc đơn
 hàng, báo cáo chỉ cộng đơn `paid`, xuất workbook 4 sheet, nhân viên chỉ đọc
-thực đơn và chỉ thấy/sửa đơn của mình. Giao diện desktop được kiểm thử thủ công
-theo checklist; xem [demo.md](demo.md) và
+thực đơn, chỉ thấy/sửa đơn của mình; kiểm tra seed có 300 khách/90 ngày và
+1 quản lý + 4 nhân viên (1 tài khoản bị khoá). Giao diện desktop được kiểm thử
+thủ công theo checklist; xem [demo.md](demo.md) và
 [huong-dan-test-windows.md](huong-dan-test-windows.md).
 
 `pytest` dùng SQLite nên không cần Docker; `manage.py check` đọc `.env` (mặc

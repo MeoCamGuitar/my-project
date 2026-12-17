@@ -453,9 +453,11 @@ def test_report_date_range_applied_to_all_reports(
     assert len(by_day["results"]) == 1
     assert float(by_day["results"][0]["revenue"]) == 58000.0
 
+    # Mặc định báo cáo lấy 90 ngày, nên đơn 60 ngày trước cũng được tính.
     defaults = api.get("/api/reports/summary/").data
-    assert float(defaults["total_revenue"]) == 58000.0
-    assert defaults["total_orders"] == 1
+    assert float(defaults["total_revenue"]) == 63000.0
+    assert defaults["total_orders"] == 2
+    assert defaults["total_items_sold"] == 7
 
     old_params = {
         "from": (today - timedelta(days=90)).isoformat(),

@@ -8,7 +8,8 @@ from rest_framework.exceptions import ValidationError
 
 from cafe.models import MenuItem, Order, OrderItem
 
-DEFAULT_REPORT_DAYS = 30
+# Dữ liệu demo trải dài 3 tháng, nên mặc định báo cáo cũng lấy 90 ngày.
+DEFAULT_REPORT_DAYS = 90
 
 
 def parse_date_range(query_params):

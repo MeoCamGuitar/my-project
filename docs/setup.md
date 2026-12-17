@@ -82,9 +82,10 @@ docker compose exec web python seed_data.py
 ```
 
 Kỳ vọng: `db` ở trạng thái `Up (healthy)`, `web` ở trạng thái `Up` (service
-web không có healthcheck riêng); seed in ra 6 danh mục, 49 món, 45 đơn hàng và
-3 tài khoản demo. Lần chạy sau vẫn chạy được lệnh seed (với dữ liệu đã có thì
-không tạo thêm đơn).
+web không có healthcheck riêng); seed hiện tại in ra **6 danh mục, 49 món,
+300 đơn hàng của 300 tên khách trong 90 ngày** (260 đã thanh toán, 10 chờ xử
+lý trong 10 ngày gần nhất, 30 đã huỷ) và 5 tài khoản demo. Lần chạy sau vẫn
+chạy được lệnh seed (với dữ liệu đã có thì không tạo thêm đơn).
 
 Kiểm tra API (macOS/Linux):
 
@@ -104,11 +105,17 @@ Xem log nếu web chưa lên: `docker compose logs --tail=50 web`.
 
 Tài khoản demo:
 
-| Tài khoản | Mật khẩu | Vai trò |
-|---|---|---|
-| `admin` | `admin123` | Quản trị: 4 tab, toàn quyền |
-| `staff` | `staff123` | Nhân viên: thực đơn chỉ xem, chỉ đơn của mình |
-| `locked` | `locked123` | Bị khoá, đăng nhập trả lỗi |
+| Tài khoản | Mật khẩu | Họ tên | Vai trò |
+|---|---|---|---|
+| `admin` | `admin123` | Nguyễn Minh Anh | Quản lý: 4 tab, toàn quyền |
+| `staff` | `staff123` | Trần Thu Hà | Nhân viên đang làm |
+| `staff2` | `staff123` | Lê Quốc Bảo | Nhân viên đang làm |
+| `staff3` | `staff123` | Phạm Ngọc Mai | Nhân viên đang làm |
+| `locked` | `locked123` | Đỗ Văn Hùng | Nhân viên đã nghỉ, tài khoản bị khoá |
+
+Ba nhân viên đang làm và nhân viên đã nghỉ tạo thành 4 tài khoản nhân viên;
+chỉ `admin` có vai trò quản lý. Nhân viên chỉ thấy/sửa đơn do mình tạo; tài
+khoản `locked` bị từ chối đăng nhập.
 
 Tạo thêm tài khoản quản trị nếu cần:
 `docker compose exec web python manage.py createsuperuser`. Tài khoản superuser
@@ -130,6 +137,17 @@ docker compose exec web python seed_data.py
 ```
 
 `down -v` xoá volume, không dùng nếu đang có dữ liệu cần giữ.
+
+Nếu database đã có bộ dữ liệu cũ và muốn tạo lại đúng bộ 300 đơn/90 ngày mà
+không xoá volume, chạy:
+
+```bash
+docker compose exec web python seed_data.py --reset-orders
+```
+
+Lệnh này **xoá toàn bộ đơn hàng hiện có** rồi tạo lại dữ liệu mẫu; chỉ dùng khi
+chấp nhận mất đơn đang có. Nếu không dùng cờ, seed giữ nguyên các đơn đã tồn
+tại và chỉ bổ sung danh mục/món/tài khoản còn thiếu.
 
 ## 4. Tạo môi trường Python cho desktop và test
 
@@ -215,7 +233,7 @@ cd server
 cd ..
 ```
 
-Kỳ vọng: **43 passed**; `manage.py check` không báo lỗi. `manage.py check` đọc
+Kỳ vọng: **45 passed**; `manage.py check` không báo lỗi. `manage.py check` đọc
 cấu hình trong `.env` (mặc định MySQL), vì vậy hãy khởi động Docker trước.
 Có thể kiểm tra cú pháp toàn bộ mã nguồn bằng
 `python -m compileall -q desktop server` tại thư mục gốc. Giao diện desktop

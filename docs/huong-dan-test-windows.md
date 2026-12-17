@@ -40,7 +40,7 @@ docker compose exec web python seed_data.py
 Invoke-RestMethod http://127.0.0.1:8000/api/health/
 ```
 
-Kết quả mong đợi: lệnh cuối trả về `status: ok`; seed in ra `6 danh mục, 49 món, 45 đơn hàng` và 3 tài khoản demo. Địa chỉ API mặc định của desktop là `http://127.0.0.1:8000/api` nên không cần cấu hình thêm.
+Kết quả mong đợi: lệnh cuối trả về `status: ok`; seed in ra 6 danh mục, 49 món, 300 đơn hàng của 300 tên khách trong 90 ngày (260 đã thanh toán, 10 chờ xử lý, 30 đã huỷ) và 5 tài khoản demo. Địa chỉ API mặc định của desktop là `http://127.0.0.1:8000/api` nên không cần cấu hình thêm.
 
 **Cách B — Dùng backend đã chạy trên máy khác trong cùng mạng LAN:**
 
@@ -110,7 +110,7 @@ Nếu script báo không tìm thấy `ISCC.exe`, hãy cài Inno Setup 6 rồi ch
 | 2 | Đăng nhập `locked / locked123` | Bị từ chối, vẫn ở màn hình đăng nhập, báo sai tên đăng nhập hoặc mật khẩu | | |
 | 3 | Đăng nhập `admin / admin123` | Vào màn hình chính, thấy 4 tab: Thực đơn, Đơn hàng, Thống kê, Người dùng | | |
 | 4 | Tab Thực đơn: thêm một món tạm (ví dụ `Trà test`, giá `35000`), sửa giá thành `36000`, sau đó xóa món vừa tạo | Thao tác thành công, bảng cập nhật đúng | | |
-| 5 | Tab Người dùng: thử thêm/xem danh sách tài khoản | Danh sách hiển thị 3 tài khoản demo; có thể tìm kiếm/lọc | | |
+| 5 | Tab Người dùng: thử thêm/xem danh sách tài khoản | Danh sách hiển thị 5 tài khoản demo: 1 quản lý, 3 nhân viên đang hoạt động và 1 nhân viên đã nghỉ bị khoá; có thể tìm kiếm/lọc | | |
 | 6 | Tab Đơn hàng: tạo đơn có 2 món, kiểm tra tổng tiền; đổi trạng thái sang Đã thanh toán | Đơn được tạo, tổng tiền đúng; đơn đã thanh toán bị khóa không sửa/xóa được | | |
 | 7 | Tab Thống kê: nhập khoảng ngày `from`/`to`, bấm **Xem** | 4 chỉ số và 3 biểu đồ hiển thị; đổi khoảng ngày thì số liệu thay đổi tương ứng | | |
 | 8 | Tab Thống kê: bấm **Xuất Excel**, chọn nơi lưu | Hộp thoại lưu thành công; mở file `.xlsx` thấy 4 sheet: Tổng quan, Doanh thu theo ngày, Top món bán chạy, Doanh thu theo danh mục | | |
@@ -123,8 +123,8 @@ Nếu script báo không tìm thấy `ISCC.exe`, hãy cài Inno Setup 6 rồi ch
 Ghi chú dữ liệu test:
 
 - Tài khoản quản trị: `admin / admin123`
-- Tài khoản nhân viên: `staff / staff123`
-- Tài khoản bị khóa: `locked / locked123`
+- Tài khoản nhân viên: `staff / staff123`, `staff2 / staff123`, `staff3 / staff123`
+- Tài khoản nhân viên đã nghỉ, bị khóa: `locked / locked123`
 - Nên xóa món tạm (`Trà test`) sau khi test để dữ liệu demo sạch.
 
 ## 4. Thu thập bằng chứng và báo lại

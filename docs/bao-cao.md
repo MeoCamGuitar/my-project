@@ -103,7 +103,7 @@ Service dùng chung `server/cafe/services.py`, chỉ tính các đơn `paid`:
   `{from, to, results}`.
 - `top-items`: xếp hạng món theo số lượng bán; `limit` API từ 1–50, mặc định 5.
 - `by-category`: số lượng và doanh thu theo tên danh mục.
-- `parse_date_range`: nhận `from`/`to` dạng `YYYY-MM-DD`; mặc định 30 ngày gần
+- `parse_date_range`: nhận `from`/`to` dạng `YYYY-MM-DD`; mặc định 90 ngày gần
   nhất (tính cả hôm nay); ngày không hợp lệ hoặc `from > to` trả lỗi 400. Lọc
   theo `Order.created_at` trong nửa khoảng `[from 00:00, to + 1 ngày 00:00)`
   theo múi giờ `Asia/Ho_Chi_Minh`. Khoảng không có dữ liệu trả 0/danh sách
@@ -127,19 +127,29 @@ Service dùng chung `server/cafe/services.py`, chỉ tính các đơn `paid`:
 
 #### 3.1.7. Dữ liệu mẫu và kiểm thử
 
-- `seed_data.py` (idempotent với dữ liệu đã có): 6 danh mục, 49 món (5 món
-  `is_available=false`, thứ tự ID ngẫu nhiên), 45 đơn đủ 3 trạng thái
-  `pending`/`paid`/`cancelled`, có khách lẻ, ghi chú, người tạo admin/staff
-  khác nhau; ngày tạo rải trong khoảng 30 ngày gần thời điểm seed. Tài khoản:
-  `admin/admin123`, `staff/staff123`, `locked/locked123` (bị khoá).
-- `test_api.py`: **43 test pytest** cho health, đăng nhập đúng/sai và tài khoản
-  bị khoá, refresh token, bắt buộc xác thực, phân quyền admin/staff, lọc người
-  dùng, tạo đơn và validate món ngừng bán/số lượng, không tin `unit_price` từ
-  client, trạng thái đơn mới, không cho sửa/xoá đơn đã chốt, lọc ngày cho cả 4
-  báo cáo (gồm ngày sai/đảo ngược trả 400), chỉ cộng đơn `paid`, xuất workbook
-  4 sheet, nhân viên chỉ đọc thực đơn và chỉ thấy/sửa đơn của mình. Chạy bằng
-  SQLite qua `server/config/test_settings.py`, không cần Docker.
-- Kết quả kiểm tra 17/12/2026: `pytest` **43 passed**, `manage.py check` không
+- `seed_data.py`: 6 danh mục, 49 món (5 món `is_available=false`, thứ tự ID
+  ngẫu nhiên), **300 đơn của 300 tên khách khác nhau** trong **90 ngày** gần
+  thời điểm seed. Dữ liệu có 260 đơn `paid`, 10 đơn `pending`, 30 đơn
+  `cancelled`; mỗi ngày 3–4 đơn và có ít nhất một đơn `paid`; đơn `pending`
+  chỉ nằm trong 10 ngày gần nhất. Cả 49 món đều xuất hiện trong các dòng đơn
+  (số lượng 1–4), có đơn có ghi chú, người tạo gồm quản lý và nhân viên;
+  nhân viên đã nghỉ chỉ có đơn cũ.
+  `seed_data.py` idempotent với danh mục/món/tài khoản; không tạo thêm đơn nếu
+  đã có, và có cờ `--reset-orders` để xoá các đơn hiện có rồi tạo lại bộ 300
+  đơn. Tài khoản: `admin/admin123` (quản lý); `staff/staff123`,
+  `staff2/staff123`, `staff3/staff123` (nhân viên đang làm);
+  `locked/locked123` (nhân viên đã nghỉ, tài khoản bị khoá).
+- `test_api.py` và `test_seed_data.py`: **45 test pytest** cho health, đăng nhập
+  đúng/sai và tài khoản bị khoá, refresh token, bắt buộc xác thực, phân quyền
+  admin/staff, lọc người dùng, tạo đơn và validate món ngừng bán/số lượng,
+  không tin `unit_price` từ client, trạng thái đơn mới, không cho sửa/xoá đơn
+  đã chốt, lọc ngày cho cả 4 báo cáo (gồm ngày sai/đảo ngược trả 400), chỉ cộng
+  đơn `paid`, xuất workbook 4 sheet, nhân viên chỉ đọc thực đơn và chỉ
+  thấy/sửa đơn của mình; seed tạo đúng 300 khách/90 ngày, 260/10/30 theo trạng
+  thái, đơn chờ chỉ trong 10 ngày gần nhất và 1 quản lý + 4 nhân viên (1 tài
+  khoản bị khoá). Chạy bằng SQLite qua
+  `server/config/test_settings.py`, không cần Docker.
+- Kết quả kiểm tra 17/12/2026: `pytest` **45 passed**, `manage.py check` không
   có lỗi, `compileall` thành công.
 
 #### 3.1.8. Cấu hình gọn và an toàn
@@ -184,7 +194,7 @@ Service dùng chung `server/cafe/services.py`, chỉ tính các đơn `paid`:
 #### 3.2.4. Thống kê và xuất Excel (`reports_view.py`)
 
 - Tab Thống kê (chỉ admin): 4 chỉ số tổng quan, hai ô `Từ ngày`/`Đến ngày`
-  (mặc định 30 ngày gần nhất), nút **Xem** tải lại cả 4 báo cáo, nút **Xuất
+  (mặc định 90 ngày gần nhất), nút **Xem** tải lại cả 4 báo cáo, nút **Xuất
   Excel**.
 - Ba biểu đồ matplotlib nhúng: doanh thu theo ngày (đường), top 10 món bán chạy
   (thanh ngang), doanh thu theo danh mục (thanh đứng); có thông báo “Không có
@@ -215,10 +225,11 @@ Service dùng chung `server/cafe/services.py`, chỉ tính các đơn `paid`:
 - `docker compose up --build -d` khởi động MySQL + web; web tự migrate rồi
   chạy gunicorn. `docker compose exec web python seed_data.py` nạp dữ liệu.
 - Volume `mysql_data` giữ dữ liệu khi `docker compose down` rồi `up`.
-- Đã kiểm chứng ngày 17/12/2026: sau khi `down` (không dùng `-v`) và `up -d`,
-  dữ liệu mẫu còn nguyên 3 tài khoản, 6 danh mục, 49 món, 45 đơn (ID 1–45);
-  health trả 200; đăng nhập admin, xem báo cáo và tải Excel hoạt động. Xem thêm
-  [setup.md](setup.md) để chạy lại và [demo.md](demo.md) để kiểm tra nhanh.
+- Đã kiểm chứng ngày 17/12/2026 với bộ dữ liệu mới: sau khi tạo lại seed và
+  `down` (không dùng `-v`) rồi `up -d`, dữ liệu còn nguyên 5 tài khoản, 6 danh
+  mục, 49 món, 300 đơn/300 tên khách; health trả 200; đăng nhập admin, xem báo
+  cáo mặc định 90 ngày và tải Excel hoạt động. Xem thêm [setup.md](setup.md)
+  để chạy lại và [demo.md](demo.md) để kiểm tra nhanh.
 
 ### 4.2. Đóng gói desktop
 
@@ -259,7 +270,7 @@ Service dùng chung `server/cafe/services.py`, chỉ tính các đơn `paid`:
 - `GET /api/reports/summary/`, `revenue-by-day/`, `top-items/`, `by-category/`,
   `export/` (tất cả dưới `/api/reports/`, chỉ admin, nhận `from`, `to`)
 
-### 5.2. Nhóm test case tự động (43 test)
+### 5.2. Nhóm test case tự động (45 test)
 
 - Health, đăng nhập đúng/sai, tài khoản bị khoá, refresh token, bắt buộc token
   (401).
@@ -272,6 +283,10 @@ Service dùng chung `server/cafe/services.py`, chỉ tính các đơn `paid`:
 - 4 báo cáo cộng đúng đơn `paid`; lọc `from`/`to` áp cho cả 4 báo cáo; ngày
   sai/đảo ngược trả 400; khoảng rỗng trả 0/danh sách rỗng; workbook export có
   đúng 4 sheet và số liệu khớp.
+- Seed tạo đúng 300 đơn/300 tên khách trong 90 ngày, 260/10/30 đơn theo trạng
+  thái, có đủ 49 món, mỗi ngày 3–4 đơn và có ít nhất một đơn `paid`; 10 đơn
+  chờ chỉ nằm trong 10 ngày gần nhất; 1 quản lý, 4 nhân viên trong đó 1 tài
+  khoản bị khoá; tài khoản đã nghỉ không có đơn gần đây.
 - Kiểm thử giao diện desktop là thủ công theo [demo.md](demo.md) và checklist
   Windows (chưa có test UI tự động, không tuyên bố ngược lại).
 
